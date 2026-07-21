@@ -1,0 +1,82 @@
+// src/pages/ProductDetail.jsx
+import { useLocation, useNavigate } from 'react-router-dom';
+import styled from 'styled-components';
+
+export default function ProductDetail() {
+    const location = useLocation();
+    const navigate = useNavigate();
+    const product = location.state;
+
+    if (!product) {
+        return (
+            <Wrapper>
+                <p>상품 정보를 찾을 수 없어요.</p>
+                <BackButton onClick={() => navigate('/dashboard')}>돌아가기</BackButton>
+            </Wrapper>
+        );
+    }
+
+    return (
+        <Wrapper>
+            <BackButton onClick={() => navigate(-1)}>← 뒤로</BackButton>
+            <ProductName>{product.name}</ProductName>
+            <Description>{product.description}</Description>
+            <ConditionBox>
+                <ConditionLabel>이용 조건</ConditionLabel>
+                <ConditionText>{product.eligible_note}</ConditionText>
+            </ConditionBox>
+        </Wrapper>
+    );
+}
+
+const Wrapper = styled.div`
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 2rem;
+    text-align: left;
+`;
+
+const BackButton = styled.button`
+    font-size: 13px;
+    color: var(--text);
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    margin-bottom: 1rem;
+
+    &:hover {
+        color: var(--text-h);
+    }
+`;
+
+const ProductName = styled.h2`
+    font-size: 20px;
+    margin-bottom: 8px;
+`;
+
+const Description = styled.p`
+    font-size: 14px;
+    color: var(--text);
+    line-height: 1.6;
+    margin-bottom: 1.25rem;
+`;
+
+const ConditionBox = styled.div`
+    padding: 1rem 1.25rem;
+    background: var(--bg-surface);
+    border-radius: var(--radius-card);
+`;
+
+const ConditionLabel = styled.p`
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-h);
+    margin-bottom: 6px;
+`;
+
+const ConditionText = styled.p`
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.6;
+`;
