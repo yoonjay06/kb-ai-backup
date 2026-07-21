@@ -1,0 +1,99 @@
+:root {
+  --text: #6b7280;
+  --text-h: #1a1a1a;
+  --bg: #ffffff;
+  --bg-surface: #f7f7f8;
+  --border: #eaeaea;
+
+  --accent: #ffbc00;
+  --accent-text: #1a1a1a;
+  --accent-bg: rgba(255, 188, 0, 0.12);
+  --accent-border: rgba(255, 188, 0, 0.5);
+
+  --success-bg: #e8f3dc;
+  --success-text: #3d6b1f;
+  --warning-bg: #fcefdd;
+  --warning-text: #a15c0e;
+  --danger-bg: #fbe4e4;
+  --danger-text: #a32d2d;
+
+  --shadow:
+    rgba(0, 0, 0, 0.06) 0 4px 12px -2px, rgba(0, 0, 0, 0.04) 0 2px 4px -1px;
+
+  --radius-card: 16px;
+  --radius-button: 12px;
+
+  --sans: 'Pretendard', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, Consolas, monospace;
+
+  font: 15px/150% var(--sans);
+  letter-spacing: -0.1px;
+  color-scheme: light;
+  color: var(--text);
+  background: var(--bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+#root {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+h1,
+h2 {
+  font-family: var(--sans);
+  font-weight: 600;
+  color: var(--text-h);
+  margin: 0;
+}
+
+p {
+  margin: 0;
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 13px;
+  border-radius: 4px;
+  padding: 2px 6px;
+  background: var(--bg-surface);
+  color: var(--text-h);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #9ca3af;
+    --text-h: #f3f4f6;
+    --bg: #16171d;
+    --bg-surface: #1f2028;
+    --border: #2e303a;
+
+    --accent: #ffbc00;
+    --accent-text: #1a1a1a;
+    --accent-bg: rgba(255, 188, 0, 0.15);
+    --accent-border: rgba(255, 188, 0, 0.5);
+
+    --success-bg: rgba(61, 107, 31, 0.25);
+    --success-text: #8fd15a;
+    --warning-bg: rgba(161, 92, 14, 0.25);
+    --warning-text: #f0a94e;
+    --danger-bg: rgba(163, 45, 45, 0.25);
+    --danger-text: #f08080;
+  }
+}
