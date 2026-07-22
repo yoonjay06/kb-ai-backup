@@ -1,10 +1,14 @@
 package com.kb.tradeon.controller;
 
 import com.kb.tradeon.client.EcosClient;
+import com.kb.tradeon.service.VolatilityService;
+
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 public class HealthController {
@@ -23,5 +27,21 @@ public class HealthController {
     @GetMapping("/api/test-ecos")
     public List<Double> testEcos() {
         return ecosClient.fetchRecentDailyRates(14);
+    }
+
+    @Autowired
+    private VolatilityService volatilityService;
+
+    @GetMapping("/api/test-volatility")
+    public Map<String, Object> testVolatility() {
+        List<Double> rates = ecosClient.fetchRecentDailyRates(60);
+        double volatility = volatilityService.calculateAnnualizedVolatility(rates);
+        VolatilityService.RiskGrade grade = volatilityService.determineRiskGrade(volatility);
+
+        return Map.of(
+            "dataPoints", rates.size(),
+            "annualizedVolatilityPct", Math.round(volatility * 100) / 100.0,
+            "riskGrade", grade.getLabel()
+        );
     }
 }

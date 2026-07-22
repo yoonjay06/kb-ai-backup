@@ -11,7 +11,6 @@ import java.util.Map;
 
 @Component
 public class EcosClient {
-
     private final WebClient webClient;
     private final String apiKey;
     private final String statCode;
@@ -38,7 +37,7 @@ public class EcosClient {
      */
     public List<Double> fetchRecentDailyRates(int days) {
         LocalDate endDate = LocalDate.now();
-        LocalDate startDate = endDate.minusDays(days + 10L); // 주말/공휴일 감안해 여유있게 조회
+        LocalDate startDate = endDate.minusDays((long) (days * 1.6) + 10); // 주말/공휴일 감안해 여유있게 조회
 
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyyMMdd");
 
@@ -74,4 +73,5 @@ public class EcosClient {
                 .skip(Math.max(0, items.size() - days))
                 .toList();
     }
+    
 }
