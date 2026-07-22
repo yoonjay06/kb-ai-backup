@@ -21,6 +21,8 @@ spring:
 
 ecos:
   api-key: ${ECOS_API_KEY:}
+  usd-stat-code: "731Y001"
+  usd-item-code: "0000001"
 
 gemini:
   api-key: ${GEMINI_API_KEY:}
