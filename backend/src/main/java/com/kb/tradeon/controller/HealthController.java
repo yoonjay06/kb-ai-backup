@@ -1,10 +1,13 @@
 package com.kb.tradeon.controller;
 
 import com.kb.tradeon.client.EcosClient;
+import com.kb.tradeon.domain.TradeFinanceProduct;
+import com.kb.tradeon.service.StrategyMatcher;
 import com.kb.tradeon.service.VolatilityService;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -43,5 +46,13 @@ public class HealthController {
             "annualizedVolatilityPct", Math.round(volatility * 100) / 100.0,
             "riskGrade", grade.getLabel()
         );
+    }
+
+    @Autowired
+    private StrategyMatcher strategyMatcher;
+
+    @GetMapping("/api/test-products")
+    public List<TradeFinanceProduct> testProducts(@RequestParam String tradeType) {
+        return strategyMatcher.matchProducts(tradeType);
     }
 }

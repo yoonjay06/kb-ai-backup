@@ -18,6 +18,11 @@ spring:
     properties:
       hibernate:
         format_sql: true
+    defer-datasource-initialization: true    # ← 여기로 이동
+
+  sql:
+    init:
+      mode: always
 
 ecos:
   api-key: ${ECOS_API_KEY:}
