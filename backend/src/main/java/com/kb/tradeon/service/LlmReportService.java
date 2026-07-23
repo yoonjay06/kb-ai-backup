@@ -4,10 +4,11 @@ import com.kb.tradeon.client.EcosClient;
 import com.kb.tradeon.client.LlmClient;
 import com.kb.tradeon.client.LlmClient.LlmGenerationResult;
 import com.kb.tradeon.domain.TradeFinanceProduct;
+import com.kb.tradeon.dto.ProductRecommendationResponse;
+import com.kb.tradeon.dto.TradeRiskConsultResponse;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Map;
 
 @Service
 public class LlmReportService {
@@ -32,7 +33,7 @@ public class LlmReportService {
         this.llmClient = llmClient;
     }
 
-    public Map<String, Object> generateReport(String tradeType, long tradeAmount) {
+    public TradeRiskConsultResponse generateReport(String tradeType, long tradeAmount) {
         List<Double> rates = ecosClient.fetchRecentDailyRates(60);
         double volatility = volatilityService.calculateAnnualizedVolatility(rates);
         VolatilityService.RiskGrade riskGrade = volatilityService.determineRiskGrade(volatility);
@@ -52,17 +53,17 @@ public class LlmReportService {
 
         LlmGenerationResult llmResult = llmClient.generateReport(prompt, fallbackReport);
 
-        return Map.of(
-                "tradeType", tradeType,
-                "tradeAmount", tradeAmount,
-                "latestRate", rates.get(rates.size() - 1),
-                "annualizedVolatilityPct", Math.round(volatility * 100) / 100.0,
-                "riskGrade", riskGrade.getLabel(),
-                "recommendedStrategies", strategies,
-                "recommendedProducts", products,
-                "llmFallback", llmResult.fallback(),
-                "llmToolCalls", llmResult.toolCalls(),
-                "report", llmResult.text()
+        return new TradeRiskConsultResponse(
+                tradeType,
+                tradeAmount,
+                rates.get(rates.size() - 1),
+                Math.round(volatility * 100) / 100.0,
+                riskGrade.getLabel(),
+                strategies,
+                products.stream().map(ProductRecommendationResponse::from).toList(),
+                llmResult.fallback(),
+                llmResult.toolCalls(),
+                llmResult.text()
         );
     }
 
