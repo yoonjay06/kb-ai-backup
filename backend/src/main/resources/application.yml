@@ -1,5 +1,10 @@
 server:
   port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
 
 spring:
   application:
@@ -23,6 +28,8 @@ spring:
   sql:
     init:
       mode: always
+      encoding: UTF-8
+      data-locations: classpath:seed-data.sql
 
 ecos:
   api-key: ${ECOS_API_KEY:}
@@ -31,7 +38,8 @@ ecos:
 
 gemini:
   api-key: ${GEMINI_API_KEY:}
-  model: gemini-3-flash
+  model: gemini-3-flash-preview
+  fallback-models: gemini-3.5-flash,gemini-flash-latest
 
 springdoc:
   swagger-ui:

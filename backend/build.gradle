@@ -27,7 +27,7 @@ dependencies {
 	// JPA / Hibernate / Repository
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 
-	// ECOS 및 Anthropic API 호출용 WebClient
+	// ECOS 및 Gemini API 호출용 WebClient
 	implementation 'org.springframework.boot:spring-boot-starter-webclient'
 
 	// Swagger / OpenAPI
@@ -48,18 +48,19 @@ dependencies {
 
 	// Spring Boot 4 테스트 스타터
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
 
 	testCompileOnly 'org.projectlombok:lombok'
 	testAnnotationProcessor 'org.projectlombok:lombok'
 
-	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-
-	// 테스트
-	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testRuntimeOnly 'com.h2database:h2'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 tasks.named('test') {
 	useJUnitPlatform()
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
 }

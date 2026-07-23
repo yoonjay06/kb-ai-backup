@@ -2,6 +2,8 @@ package com.kb.tradeon.controller;
 
 import com.kb.tradeon.client.EcosClient;
 import com.kb.tradeon.domain.TradeFinanceProduct;
+import com.kb.tradeon.dto.TradeRiskConsultResponse;
+import com.kb.tradeon.service.LlmReportService;
 import com.kb.tradeon.service.StrategyMatcher;
 import com.kb.tradeon.service.VolatilityService;
 
@@ -54,5 +56,16 @@ public class HealthController {
     @GetMapping("/api/test-products")
     public List<TradeFinanceProduct> testProducts(@RequestParam String tradeType) {
         return strategyMatcher.matchProducts(tradeType);
+    }
+
+    @Autowired
+    private LlmReportService llmReportService;
+
+    @GetMapping("/api/test-llm-report")
+    public TradeRiskConsultResponse testLlmReport(
+            @RequestParam(defaultValue = "export") String tradeType,
+            @RequestParam(defaultValue = "100000") long tradeAmount
+    ) {
+        return llmReportService.generateReport(tradeType, tradeAmount);
     }
 }
