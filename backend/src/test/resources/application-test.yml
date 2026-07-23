@@ -1,0 +1,19 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:tradeon;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+
+ecos:
+  api-key: test-key
+  usd-stat-code: "731Y001"
+  usd-item-code: "0000001"
+
+anthropic:
+  api-key: test-key
