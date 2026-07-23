@@ -2,6 +2,8 @@ package com.kb.tradeon.client;
 
 import com.kb.tradeon.domain.ExchangeRateCache;
 import com.kb.tradeon.repository.ExchangeRateCacheRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -15,6 +17,8 @@ import java.util.Set;
 
 @Component
 public class EcosClient {
+    private static final Logger log = LoggerFactory.getLogger(EcosClient.class);
+
     private final WebClient webClient;
     private final ExchangeRateCacheRepository exchangeRateCacheRepository;
     private final String apiKey;
@@ -48,9 +52,11 @@ public class EcosClient {
 
         List<ExchangeRateCache> cachedRates = findCachedRates(startDate, endDate);
         if (hasEnoughRecentCache(cachedRates, days, endDate)) {
+            log.info("exchange rate cache hit. days={}, cachedRates={}", days, cachedRates.size());
             return toRecentRates(cachedRates, days);
         }
 
+        log.info("exchange rate cache miss. days={}, cachedRates={}, startDate={}, endDate={}", days, cachedRates.size(), startDate, endDate);
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyyMMdd");
 
         String uri = String.format(
@@ -58,11 +64,20 @@ public class EcosClient {
                 apiKey, statCode, startDate.format(fmt), endDate.format(fmt), usdItemCode
         );
 
-        Map response = webClient.get()
-                .uri(uri)
-                .retrieve()
-                .bodyToMono(Map.class)
-                .block();
+        Map response;
+        try {
+            response = webClient.get()
+                    .uri(uri)
+                    .retrieve()
+                    .bodyToMono(Map.class)
+                    .block();
+        } catch (Exception e) {
+            if (cachedRates.size() >= days) {
+                log.warn("ECOS API call failed. falling back to existing cache. days={}, cachedRates={}", days, cachedRates.size(), e);
+                return toRecentRates(cachedRates, days);
+            }
+            throw e;
+        }
 
         List<ExchangeRateCache> fetchedRates = parseRates(response);
         saveNewRates(fetchedRates);
@@ -139,6 +154,7 @@ public class EcosClient {
                 .toList();
 
         exchangeRateCacheRepository.saveAll(newRates);
+        log.info("exchange rate cache saved. fetchedRates={}, newRates={}", fetchedRates.size(), newRates.size());
     }
     
 }

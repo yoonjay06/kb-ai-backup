@@ -6,7 +6,7 @@ import {
 } from 'recharts';
 import styled from 'styled-components';
 import { mockRateTrend } from '../mock/mockTradeRisk';
-import { mockFetchTradeRiskConsult } from '../mock/mockApi';
+import { fetchTradeRiskConsult } from '../services/api';
 import { useDarkMode } from '../hooks/useDarkMode';
 
 export default function Dashboard() {
@@ -21,7 +21,7 @@ export default function Dashboard() {
 
     const loadData = () => {
         setStatus('loading');
-        mockFetchTradeRiskConsult(inputData)
+        fetchTradeRiskConsult(inputData)
             .then((result) => {
                 setData(result);
                 setStatus('success');

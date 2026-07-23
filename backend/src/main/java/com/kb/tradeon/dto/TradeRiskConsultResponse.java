@@ -6,6 +6,9 @@ import java.util.List;
 
 @Schema(description = "무역 환리스크 상담 응답")
 public record TradeRiskConsultResponse(
+        @Schema(description = "상담 이력 ID", example = "1")
+        Long consultHistoryId,
+
         @Schema(description = "거래 유형", example = "export")
         String tradeType,
 

@@ -3,9 +3,13 @@ package com.kb.tradeon.service;
 import com.kb.tradeon.client.EcosClient;
 import com.kb.tradeon.client.LlmClient;
 import com.kb.tradeon.client.LlmClient.LlmGenerationResult;
+import com.kb.tradeon.domain.ConsultHistory;
 import com.kb.tradeon.domain.TradeFinanceProduct;
 import com.kb.tradeon.dto.ProductRecommendationResponse;
 import com.kb.tradeon.dto.TradeRiskConsultResponse;
+import com.kb.tradeon.repository.ConsultHistoryRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -13,27 +17,34 @@ import java.util.List;
 @Service
 public class LlmReportService {
 
+    private static final Logger log = LoggerFactory.getLogger(LlmReportService.class);
+
     private final EcosClient ecosClient;
     private final VolatilityService volatilityService;
     private final StrategyMatcher strategyMatcher;
     private final LlmPromptBuilder promptBuilder;
     private final LlmClient llmClient;
+    private final ConsultHistoryRepository consultHistoryRepository;
 
     public LlmReportService(
             EcosClient ecosClient,
             VolatilityService volatilityService,
             StrategyMatcher strategyMatcher,
             LlmPromptBuilder promptBuilder,
-            LlmClient llmClient
+            LlmClient llmClient,
+            ConsultHistoryRepository consultHistoryRepository
     ) {
         this.ecosClient = ecosClient;
         this.volatilityService = volatilityService;
         this.strategyMatcher = strategyMatcher;
         this.promptBuilder = promptBuilder;
         this.llmClient = llmClient;
+        this.consultHistoryRepository = consultHistoryRepository;
     }
 
     public TradeRiskConsultResponse generateReport(String tradeType, long tradeAmount) {
+        log.info("trade risk consult started. tradeType={}, tradeAmount={}", tradeType, tradeAmount);
+
         List<Double> rates = ecosClient.fetchRecentDailyRates(60);
         double volatility = volatilityService.calculateAnnualizedVolatility(rates);
         VolatilityService.RiskGrade riskGrade = volatilityService.determineRiskGrade(volatility);
@@ -52,15 +63,41 @@ public class LlmReportService {
         );
 
         LlmGenerationResult llmResult = llmClient.generateReport(prompt, fallbackReport);
+        List<ProductRecommendationResponse> productResponses = products.stream()
+                .map(ProductRecommendationResponse::from)
+                .toList();
+        double roundedVolatility = Math.round(volatility * 100) / 100.0;
 
-        return new TradeRiskConsultResponse(
+        ConsultHistory history = consultHistoryRepository.save(new ConsultHistory(
                 tradeType,
                 tradeAmount,
                 rates.get(rates.size() - 1),
-                Math.round(volatility * 100) / 100.0,
+                roundedVolatility,
+                riskGrade.getLabel(),
+                String.join(", ", strategies),
+                String.join(", ", productResponses.stream().map(ProductRecommendationResponse::name).toList()),
+                llmResult.fallback(),
+                String.join(", ", llmResult.toolCalls()),
+                llmResult.text()
+        ));
+
+        log.info(
+                "trade risk consult completed. historyId={}, riskGrade={}, llmFallback={}, toolCalls={}",
+                history.getId(),
+                riskGrade.getLabel(),
+                llmResult.fallback(),
+                llmResult.toolCalls()
+        );
+
+        return new TradeRiskConsultResponse(
+                history.getId(),
+                tradeType,
+                tradeAmount,
+                rates.get(rates.size() - 1),
+                roundedVolatility,
                 riskGrade.getLabel(),
                 strategies,
-                products.stream().map(ProductRecommendationResponse::from).toList(),
+                productResponses,
                 llmResult.fallback(),
                 llmResult.toolCalls(),
                 llmResult.text()
