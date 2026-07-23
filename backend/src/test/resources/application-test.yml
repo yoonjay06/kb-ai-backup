@@ -15,5 +15,7 @@ ecos:
   usd-stat-code: "731Y001"
   usd-item-code: "0000001"
 
-anthropic:
+gemini:
   api-key: test-key
+  model: gemini-3-flash-preview
+  fallback-models: gemini-3.5-flash,gemini-flash-latest
