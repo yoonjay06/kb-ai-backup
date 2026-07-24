@@ -62,9 +62,9 @@ export default function ProductDetail() {
 }
 
 const Wrapper = styled.div`
-    max-width: 520px;
+    max-width: 760px;
     margin: 0 auto;
-    padding: 2rem;
+    padding: 2rem clamp(1rem, 4vw, 2rem) 3rem;
     text-align: left;
 `;
 

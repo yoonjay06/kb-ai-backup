@@ -21,7 +21,7 @@ const Wrapper = styled.footer`
 `;
 
 const Inner = styled.div`
-    max-width: 680px;
+    max-width: 760px;
     margin: 0 auto;
     padding: 1.5rem clamp(1rem, 4vw, 2rem) 2rem;
     text-align: center;
