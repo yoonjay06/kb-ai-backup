@@ -75,6 +75,40 @@ Response fields:
 }
 ```
 
+## Trade Monitoring APIs
+
+Register trades that should be monitored continuously.
+
+```http
+POST /api/trades
+Content-Type: application/json
+```
+
+Request:
+
+```json
+{
+  "tradeType": "export",
+  "country": "US",
+  "currency": "USD",
+  "tradeAmount": 100000,
+  "settlementDate": "2026-09-30",
+  "targetRate": 1480,
+  "warningRate": 1450,
+  "lossLimitKrw": 3000000
+}
+```
+
+Status APIs:
+
+```text
+GET /api/trades
+GET /api/trades/statuses
+GET /api/trades/{id}/status
+```
+
+The status response includes the current rate, risk state, estimated loss, and today's recommended actions.
+
 ## Health And Test APIs
 
 ```text

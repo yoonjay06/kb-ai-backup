@@ -15,26 +15,20 @@ public class StrategyMatcher {
         this.productRepository = productRepository;
     }
 
-    /**
-     * 거래유형(export/import)에 맞는 무역금융 상품을 조회한다.
-     * "both"로 등록된 상품(환변동보험 등)은 수출/수입 관계없이 항상 포함.
-     */
     public List<TradeFinanceProduct> matchProducts(String tradeType) {
         return productRepository.findByTradeTypeIn(List.of(tradeType, "both"));
     }
 
-    /**
-     * 리스크 등급에 따른 헤지 전략 추천 (기존 설계 그대로)
-     */
     public List<String> matchHedgeStrategy(VolatilityService.RiskGrade grade, long tradeAmount) {
         if (grade == VolatilityService.RiskGrade.HIGH) {
-            return List.of("선물환 계약 강력 권장");
-        } else if (grade == VolatilityService.RiskGrade.MEDIUM && tradeAmount > 100_000_000) {
-            return List.of("선물환 + 통화옵션 병행 검토");
-        } else if (grade == VolatilityService.RiskGrade.MEDIUM) {
-            return List.of("선물환 계약 검토");
-        } else {
-            return List.of("헤지 불필요 (자연 노출 감수 가능)");
+            return List.of("선물환 우선 검토", "환변동보험 동시 검토", "손실한도 기준 알림 설정");
         }
+        if (grade == VolatilityService.RiskGrade.MEDIUM && tradeAmount > 100_000_000) {
+            return List.of("선물환 일부 헤지", "환변동보험 보완", "결제일 전 주간 모니터링");
+        }
+        if (grade == VolatilityService.RiskGrade.MEDIUM) {
+            return List.of("선물환 견적 확인", "목표환율/주의환율 설정");
+        }
+        return List.of("일일 환율 모니터링", "목표환율 도달 시 실행 준비");
     }
 }
