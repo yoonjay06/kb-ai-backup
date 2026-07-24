@@ -78,8 +78,18 @@ public class EcosClient {
             return demoRates(days);
         }
 
-        List<ExchangeRateCache> fetchedRates = parseRates(response);
-        saveNewRates(fetchedRates);
+        List<ExchangeRateCache> fetchedRates;
+        try {
+            fetchedRates = parseRates(response);
+            saveNewRates(fetchedRates);
+        } catch (RuntimeException e) {
+            if (cachedRates.size() >= days) {
+                log.warn("ECOS response parsing failed. falling back to existing cache. days={}, cachedRates={}", days, cachedRates.size(), e);
+                return toRecentRates(cachedRates, days);
+            }
+            log.warn("ECOS response parsing failed and cache is insufficient. using demo exchange rates. days={}", days, e);
+            return demoRates(days);
+        }
 
         List<ExchangeRateCache> refreshedRates = findCachedRates(startDate, endDate);
         return toRecentRates(refreshedRates, days);
