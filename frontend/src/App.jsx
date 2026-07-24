@@ -6,6 +6,7 @@ import Dashboard from './pages/Dashboard';
 import ProductDetail from './pages/ProductDetail';
 import ProductsOverview from './pages/ProductsOverview';
 import TradeMonitor from './pages/TradeMonitor';
+import AuthPage from './pages/AuthPage';
 
 function App() {
     return (
@@ -17,6 +18,8 @@ function App() {
                     <Route path="/trades" element={<TradeMonitor />} />
                     <Route path="/products" element={<ProductsOverview />} />
                     <Route path="/product/:id" element={<ProductDetail />} />
+                    <Route path="/login" element={<AuthPage mode="login" />} />
+                    <Route path="/register" element={<AuthPage mode="register" />} />
                 </Route>
             </Routes>
         </BrowserRouter>

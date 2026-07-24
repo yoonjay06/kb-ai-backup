@@ -1,4 +1,66 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+const AUTH_STORAGE_KEY = 'tradeon_auth';
+
+export function getStoredAuth() {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+    try {
+        return JSON.parse(raw);
+    } catch {
+        localStorage.removeItem(AUTH_STORAGE_KEY);
+        return null;
+    }
+}
+
+export function storeAuth(auth) {
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(auth));
+}
+
+export function clearStoredAuth() {
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+}
+
+function authHeaders() {
+    const auth = getStoredAuth();
+    return auth?.token ? { Authorization: `Bearer ${auth.token}` } : {};
+}
+
+async function parseError(response, fallbackMessage) {
+    const errorBody = await response.json().catch(() => null);
+    return new Error(errorBody?.message ?? fallbackMessage);
+}
+
+export async function login(payload) {
+    const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+        throw await parseError(response, '\uB85C\uADF8\uC778\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.');
+    }
+
+    const auth = await response.json();
+    storeAuth(auth);
+    return auth;
+}
+
+export async function register(payload) {
+    const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+        throw await parseError(response, '\uD68C\uC6D0\uAC00\uC785\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.');
+    }
+
+    const auth = await response.json();
+    storeAuth(auth);
+    return auth;
+}
 
 export async function fetchTradeRiskConsult(formData) {
     const payload = {
@@ -54,7 +116,7 @@ export async function createManagedTrade(formData) {
 }
 
 export async function fetchManagedTradeStatuses() {
-    const response = await fetch(`${API_BASE_URL}/api/trades/statuses`);
+    const response = await fetch(`${API_BASE_URL}/api/trades/statuses`, { headers: authHeaders() });
     if (!response.ok) {
         const errorBody = await response.json().catch(() => null);
         throw new Error(errorBody?.message ?? '\uAC70\uB798 \uD604\uD669 \uC870\uD68C\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.');
@@ -63,7 +125,7 @@ export async function fetchManagedTradeStatuses() {
 }
 
 export async function fetchManagedTradeStatus(tradeId) {
-    const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}/status`);
+    const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}/status`, { headers: authHeaders() });
     if (!response.ok) {
         const errorBody = await response.json().catch(() => null);
         throw new Error(errorBody?.message ?? '\uAC70\uB798 \uC0C1\uD0DC \uC870\uD68C\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.');
@@ -74,6 +136,7 @@ export async function fetchManagedTradeStatus(tradeId) {
 export async function deleteManagedTrade(tradeId) {
     const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}`, {
         method: 'DELETE',
+        headers: authHeaders(),
     });
 
     if (!response.ok) {

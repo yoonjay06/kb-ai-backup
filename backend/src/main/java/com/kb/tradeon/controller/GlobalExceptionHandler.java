@@ -2,6 +2,8 @@ package com.kb.tradeon.controller;
 
 import com.kb.tradeon.dto.ErrorResponse;
 import com.kb.tradeon.dto.ErrorResponse.FieldErrorResponse;
+import com.kb.tradeon.service.AuthenticationRequiredException;
+import com.kb.tradeon.service.DuplicateUsernameException;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -48,5 +50,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(EntityNotFoundException.class)
     public ErrorResponse handleNotFound(EntityNotFoundException e) {
         return ErrorResponse.of("NOT_FOUND", e.getMessage());
+    }
+
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    @ExceptionHandler(AuthenticationRequiredException.class)
+    public ErrorResponse handleUnauthorized(AuthenticationRequiredException e) {
+        return ErrorResponse.of("UNAUTHORIZED", e.getMessage());
+    }
+
+    @ResponseStatus(HttpStatus.CONFLICT)
+    @ExceptionHandler(DuplicateUsernameException.class)
+    public ErrorResponse handleDuplicateUsername(DuplicateUsernameException e) {
+        return ErrorResponse.of("DUPLICATE_USERNAME", e.getMessage());
     }
 }

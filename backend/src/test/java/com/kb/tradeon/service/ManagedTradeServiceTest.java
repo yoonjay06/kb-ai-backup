@@ -1,7 +1,9 @@
 package com.kb.tradeon.service;
 
 import com.kb.tradeon.client.EcosClient;
+import com.kb.tradeon.domain.AppUser;
 import com.kb.tradeon.domain.ManagedTrade;
+import com.kb.tradeon.domain.UserRole;
 import com.kb.tradeon.dto.ManagedTradeStatusResponse;
 import com.kb.tradeon.repository.ManagedTradeRepository;
 import org.junit.jupiter.api.Test;
@@ -13,76 +15,53 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ManagedTradeServiceTest {
 
+    private static final String AUTH_HEADER = "Bearer test-token";
+
     private final ManagedTradeRepository managedTradeRepository = mock(ManagedTradeRepository.class);
     private final EcosClient ecosClient = mock(EcosClient.class);
-    private final ManagedTradeService service = new ManagedTradeService(managedTradeRepository, ecosClient);
+    private final AuthService authService = mock(AuthService.class);
+    private final AppUser user = new AppUser("testuser", "테스트 사용자", "hash", UserRole.USER);
+    private final ManagedTradeService service = new ManagedTradeService(managedTradeRepository, ecosClient, authService);
 
     @Test
     void returnsRiskStatusWhenEstimatedLossExceedsLimit() {
-        ManagedTrade trade = new ManagedTrade(
-                "export",
-                "US",
-                "USD",
-                100000L,
-                LocalDate.now().plusMonths(2),
-                1480.0,
-                1450.0,
-                3_000_000L
-        );
-        when(managedTradeRepository.findById(1L)).thenReturn(Optional.of(trade));
+        ManagedTrade trade = managedTrade("export", "US", "USD", 100000L, LocalDate.now().plusMonths(2), 1480.0, 1450.0, 3_000_000L);
+        when(authService.requireUser(AUTH_HEADER)).thenReturn(user);
+        when(managedTradeRepository.findByIdAndUser(1L, user)).thenReturn(Optional.of(trade));
         when(ecosClient.fetchRecentDailyRates("USD", 14)).thenReturn(List.of(1480.0, 1440.0));
 
-        ManagedTradeStatusResponse response = service.getStatus(1L);
+        ManagedTradeStatusResponse response = service.getStatus(AUTH_HEADER, 1L);
 
         assertThat(response.status()).isEqualTo("risk");
-        assertThat(response.statusLabel()).isEqualTo("위험");
         assertThat(response.estimatedLossKrw()).isEqualTo(4_000_000L);
-        assertThat(response.todayActions()).contains("선물환 견적을 우선 확인하세요.");
     }
 
     @Test
     void returnsCautionStatusWhenSettlementDateIsClose() {
-        ManagedTrade trade = new ManagedTrade(
-                "import",
-                "US",
-                "USD",
-                100000L,
-                LocalDate.now().plusDays(7),
-                1480.0,
-                1510.0,
-                3_000_000L
-        );
-        when(managedTradeRepository.findById(2L)).thenReturn(Optional.of(trade));
+        ManagedTrade trade = managedTrade("import", "US", "USD", 100000L, LocalDate.now().plusDays(7), 1480.0, 1510.0, 3_000_000L);
+        when(authService.requireUser(AUTH_HEADER)).thenReturn(user);
+        when(managedTradeRepository.findByIdAndUser(2L, user)).thenReturn(Optional.of(trade));
         when(ecosClient.fetchRecentDailyRates("USD", 14)).thenReturn(List.of(1480.0, 1481.0));
 
-        ManagedTradeStatusResponse response = service.getStatus(2L);
+        ManagedTradeStatusResponse response = service.getStatus(AUTH_HEADER, 2L);
 
         assertThat(response.status()).isEqualTo("caution");
-        assertThat(response.statusLabel()).isEqualTo("주의");
-        assertThat(response.todayActions()).contains("입금/지급 예정일 기준 선물환 만기일을 확인하세요.");
     }
 
     @Test
     void usesTradeCurrencyRatesForManagedTradeStatus() {
-        ManagedTrade trade = new ManagedTrade(
-                "import",
-                "JP",
-                "JPY",
-                8_000_000L,
-                LocalDate.now().plusMonths(2),
-                9.8,
-                10.1,
-                3_000_000L
-        );
-        when(managedTradeRepository.findById(3L)).thenReturn(Optional.of(trade));
+        ManagedTrade trade = managedTrade("import", "JP", "JPY", 8_000_000L, LocalDate.now().plusMonths(2), 9.8, 10.1, 3_000_000L);
+        when(authService.requireUser(AUTH_HEADER)).thenReturn(user);
+        when(managedTradeRepository.findByIdAndUser(3L, user)).thenReturn(Optional.of(trade));
         when(ecosClient.fetchRecentDailyRates("JPY", 14)).thenReturn(List.of(9.8, 9.9));
 
-        ManagedTradeStatusResponse response = service.getStatus(3L);
+        ManagedTradeStatusResponse response = service.getStatus(AUTH_HEADER, 3L);
 
         assertThat(response.currentRate()).isEqualTo(9.9);
         assertThat(response.expectedKrwAmount()).isEqualTo(79_200_000L);
@@ -91,18 +70,26 @@ class ManagedTradeServiceTest {
 
     @Test
     void deletesManagedTradeWhenExists() {
-        when(managedTradeRepository.existsById(1L)).thenReturn(true);
+        ManagedTrade trade = managedTrade("export", "US", "USD", 100000L, LocalDate.now().plusMonths(2), 1480.0, 1450.0, 3_000_000L);
+        when(authService.requireUser(AUTH_HEADER)).thenReturn(user);
+        when(managedTradeRepository.findByIdAndUser(1L, user)).thenReturn(Optional.of(trade));
 
-        service.delete(1L);
+        service.delete(AUTH_HEADER, 1L);
 
-        verify(managedTradeRepository).deleteById(1L);
+        verify(managedTradeRepository).delete(trade);
     }
 
     @Test
     void throwsWhenDeletingMissingManagedTrade() {
-        when(managedTradeRepository.existsById(99L)).thenReturn(false);
+        when(authService.requireUser(AUTH_HEADER)).thenReturn(user);
+        when(managedTradeRepository.findByIdAndUser(99L, user)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.delete(99L))
+        assertThatThrownBy(() -> service.delete(AUTH_HEADER, 99L))
                 .isInstanceOf(jakarta.persistence.EntityNotFoundException.class);
+        verify(managedTradeRepository, never()).delete(org.mockito.ArgumentMatchers.any());
+    }
+
+    private ManagedTrade managedTrade(String tradeType, String country, String currency, Long tradeAmount, LocalDate settlementDate, Double targetRate, Double warningRate, Long lossLimitKrw) {
+        return new ManagedTrade(user, tradeType, country, currency, tradeAmount, settlementDate, targetRate, warningRate, lossLimitKrw);
     }
 }

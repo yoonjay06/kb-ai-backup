@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
-import { deleteManagedTrade, fetchManagedTradeStatuses } from '../services/api';
+import { deleteManagedTrade, fetchManagedTradeStatuses, getStoredAuth } from '../services/api';
 
 function formatKrw(value) {
     return `${Math.abs(Number(value ?? 0)).toLocaleString()}원`;
@@ -33,6 +33,7 @@ export default function TradeMonitor() {
     const navigate = useNavigate();
     const [trades, setTrades] = useState([]);
     const [status, setStatus] = useState('idle');
+    const [auth] = useState(() => getStoredAuth());
 
     const loadTrades = () => {
         setStatus('loading');
@@ -47,8 +48,16 @@ export default function TradeMonitor() {
     };
 
     useEffect(() => {
+        if (!auth) {
+            navigate('/login', { replace: true, state: { from: '/trades' } });
+            return;
+        }
         loadTrades();
-    }, []);
+    }, [auth, navigate]);
+
+    if (!auth) {
+        return null;
+    }
 
     const openAnalysis = (trade) => {
         navigate('/dashboard', { state: toDashboardState(trade) });

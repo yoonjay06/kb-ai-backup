@@ -1,0 +1,109 @@
+package com.kb.tradeon.service;
+
+import com.kb.tradeon.domain.AppUser;
+import com.kb.tradeon.domain.AuthSession;
+import com.kb.tradeon.domain.UserRole;
+import com.kb.tradeon.dto.AuthRequest;
+import com.kb.tradeon.dto.AuthResponse;
+import com.kb.tradeon.dto.RegisterRequest;
+import com.kb.tradeon.repository.AppUserRepository;
+import com.kb.tradeon.repository.AuthSessionRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
+
+@Service
+public class AuthService {
+
+    private final AppUserRepository appUserRepository;
+    private final AuthSessionRepository authSessionRepository;
+    private final PasswordHashService passwordHashService;
+
+    public AuthService(
+            AppUserRepository appUserRepository,
+            AuthSessionRepository authSessionRepository,
+            PasswordHashService passwordHashService
+    ) {
+        this.appUserRepository = appUserRepository;
+        this.authSessionRepository = authSessionRepository;
+        this.passwordHashService = passwordHashService;
+    }
+
+    @Transactional
+    public AuthResponse register(RegisterRequest request) {
+        String username = normalizeUsername(request.username());
+        if (appUserRepository.existsByUsername(username)) {
+            throw new DuplicateUsernameException("이미 사용 중인 아이디입니다.");
+        }
+
+        AppUser user = appUserRepository.save(new AppUser(
+                username,
+                request.displayName().trim(),
+                passwordHashService.hash(request.password()),
+                UserRole.USER
+        ));
+        return issueSession(user);
+    }
+
+    @Transactional
+    public AuthResponse login(AuthRequest request) {
+        String username = normalizeUsername(request.username());
+        AppUser user = appUserRepository.findByUsername(username)
+                .orElseThrow(() -> new AuthenticationRequiredException("아이디 또는 비밀번호가 올바르지 않습니다."));
+
+        if (!passwordHashService.matches(request.password(), user.getPasswordHash())) {
+            throw new AuthenticationRequiredException("아이디 또는 비밀번호가 올바르지 않습니다.");
+        }
+
+        return issueSession(user);
+    }
+
+    @Transactional(readOnly = true)
+    public AppUser requireUser(String authorizationHeader) {
+        String token = extractBearerToken(authorizationHeader);
+        return authSessionRepository.findByToken(token)
+                .map(AuthSession::getUser)
+                .orElseThrow(() -> new AuthenticationRequiredException("로그인이 필요합니다."));
+    }
+
+    @Transactional
+    public void ensureSeedUser(String username, String password, String displayName, UserRole role) {
+        String normalizedUsername = normalizeUsername(username);
+        if (appUserRepository.existsByUsername(normalizedUsername)) {
+            return;
+        }
+        appUserRepository.save(new AppUser(
+                normalizedUsername,
+                displayName,
+                passwordHashService.hash(password),
+                role
+        ));
+    }
+
+    private AuthResponse issueSession(AppUser user) {
+        AuthSession session = authSessionRepository.save(new AuthSession(UUID.randomUUID().toString(), user));
+        return new AuthResponse(
+                session.getToken(),
+                user.getId(),
+                user.getUsername(),
+                user.getDisplayName(),
+                user.getRole().name()
+        );
+    }
+
+    private String extractBearerToken(String authorizationHeader) {
+        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
+            throw new AuthenticationRequiredException("로그인이 필요합니다.");
+        }
+        String token = authorizationHeader.substring("Bearer ".length()).trim();
+        if (token.isBlank()) {
+            throw new AuthenticationRequiredException("로그인이 필요합니다.");
+        }
+        return token;
+    }
+
+    private String normalizeUsername(String username) {
+        return username.trim().toLowerCase();
+    }
+}

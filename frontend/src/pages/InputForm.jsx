@@ -1,8 +1,8 @@
 // src/pages/InputForm.jsx
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
-import { createManagedTrade } from '../services/api';
+import { createManagedTrade, getStoredAuth } from '../services/api';
 
 const INITIAL_FORM = {
     country: 'US',
@@ -104,9 +104,19 @@ export default function InputForm() {
     const [errors, setErrors] = useState({});
     const [touched, setTouched] = useState({});
     const [submitStatus, setSubmitStatus] = useState('idle');
+    const [auth] = useState(() => getStoredAuth());
 
     const currencyMeta = CURRENCY_META[formData.currency] ?? CURRENCY_META.USD;
 
+    useEffect(() => {
+        if (!auth) {
+            navigate('/login', { replace: true, state: { from: '/' } });
+        }
+    }, [auth, navigate]);
+
+    if (!auth) {
+        return null;
+    }
 
     const handleChange = (e) => {
         const { name, value, type, checked } = e.target;

@@ -1,7 +1,8 @@
 // src/components/Layout/Header.jsx
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import LogoMark from '../LogoMark';
+import { clearStoredAuth, getStoredAuth } from '../../services/api';
 
 const NAV_ITEMS = [
     { label: '홈', to: '/' },
@@ -11,6 +12,13 @@ const NAV_ITEMS = [
 
 export default function Header() {
     const location = useLocation();
+    const navigate = useNavigate();
+    const auth = getStoredAuth();
+
+    const handleLogout = () => {
+        clearStoredAuth();
+        navigate('/login');
+    };
 
     return (
         <Wrapper>
@@ -25,6 +33,14 @@ export default function Header() {
                             {item.label}
                         </NavLink>
                     ))}
+                    {auth ? (
+                        <>
+                            <UserText>{auth.role === 'ADMIN' ? '관리자' : auth.displayName}</UserText>
+                            <AuthButton type="button" onClick={handleLogout}>로그아웃</AuthButton>
+                        </>
+                    ) : (
+                        <NavLink to="/login" $active={location.pathname === '/login' || location.pathname === '/register'}>로그인</NavLink>
+                    )}
                 </Nav>
             </Inner>
         </Wrapper>
@@ -63,6 +79,7 @@ const Wordmark = styled.span`
 
 const Nav = styled.nav`
     display: flex;
+    align-items: center;
     gap: clamp(0.75rem, 3vw, 1.25rem);
 `;
 
@@ -74,4 +91,24 @@ const NavLink = styled(Link)`
     color: ${(props) => (props.$active ? 'var(--text-h)' : 'var(--text)')};
     border-bottom: 2px solid ${(props) => (props.$active ? 'var(--accent)' : 'transparent')};
     padding-bottom: 2px;
+`;
+
+const UserText = styled.span`
+    font-size: 12px;
+    color: var(--text-h);
+    white-space: nowrap;
+`;
+
+const AuthButton = styled.button`
+    border: none;
+    background: none;
+    color: var(--text);
+    cursor: pointer;
+    font-size: 12px;
+    padding: 0;
+    white-space: nowrap;
+
+    &:hover {
+        color: var(--text-h);
+    }
 `;
