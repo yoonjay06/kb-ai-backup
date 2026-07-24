@@ -179,7 +179,7 @@ public class LlmReportService {
         return List.of(
                 "현재 환율과 목표환율 차이를 확인하세요.",
                 "거래를 등록해 매일 예상 손익 변화를 추적하세요.",
-                requiredContractDocument(tradeType) + "를 미리 준비하세요."
+                requiredContractDocument(tradeType) + " 준비 여부를 확인하세요."
         );
     }
 
@@ -203,13 +203,16 @@ public class LlmReportService {
     ) {
         return """
                 1. 핵심 요약
-                %s 거래 %,d 기준 최신 USD/KRW 환율은 %.2f원이며 위험 등급은 %s입니다.
+                %s 거래 %,d달러 기준 최신 USD/KRW 환율은 %.2f원이며, 현재 위험 등급은 %s입니다.
 
                 2. 환율 리스크 판단
-                최근 %d개 환율 데이터 기준 연환산 변동성은 %.2f%%입니다. 1개월 예상 환율 범위는 %.2f원~%.2f원이며, 예상 환리스크 노출액은 약 %,d원입니다.
+                최근 %d개 환율 데이터 기준 연환산 변동성은 %.2f%%입니다.
+                1개월 예상 환율 범위는 %.2f원~%.2f원이고, 예상 환리스크 노출액은 약 %,d원입니다.
 
                 3. 실행 제안
-                권장 헤지 비율은 약 %d%%입니다. 추천 전략은 %s입니다.
+                권장 헤지 비율은 약 %d%%입니다.
+                추천 전략:
+                %s
 
                 4. 오늘 할 일
                 %s
@@ -220,7 +223,7 @@ public class LlmReportService {
                 6. 유의사항
                 본 결과는 현재 수집된 환율 데이터와 기본 매칭 규칙에 따른 참고용 결과입니다. 실제 신청 전에는 계약 조건과 은행 심사를 확인해야 합니다.
                 """.formatted(
-                tradeType,
+                tradeTypeLabel(tradeType),
                 tradeAmount,
                 rates.get(rates.size() - 1),
                 riskGrade.getLabel(),
@@ -230,10 +233,26 @@ public class LlmReportService {
                 expectedRangeMax,
                 estimatedExposureKrw,
                 hedgeRatioPct,
-                strategies,
-                actionItems,
-                products.stream().map(TradeFinanceProduct::getName).toList()
+                formatBulletList(strategies),
+                formatNumberedList(actionItems),
+                formatBulletList(products.stream().map(TradeFinanceProduct::getName).toList())
         );
+    }
+
+    private String tradeTypeLabel(String tradeType) {
+        return "export".equals(tradeType) ? "수출" : "수입";
+    }
+
+    private String formatBulletList(List<String> values) {
+        return values.stream()
+                .map(value -> "- " + value)
+                .collect(java.util.stream.Collectors.joining("\n"));
+    }
+
+    private String formatNumberedList(List<String> values) {
+        return java.util.stream.IntStream.range(0, values.size())
+                .mapToObj(index -> (index + 1) + ". " + values.get(index))
+                .collect(java.util.stream.Collectors.joining("\n"));
     }
 
     private double round(double value) {
