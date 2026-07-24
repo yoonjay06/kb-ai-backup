@@ -85,6 +85,10 @@ function mapTradeRiskResponse(result) {
                 max: result.expectedRangeMax ?? Math.round((result.latestRate + rangeOffset) * 100) / 100,
             },
         },
+        rate_trend: (result.recentRates ?? []).map((rate, index, rates) => ({
+            date: (rates.length - index) + '일전',
+            rate,
+        })),
         risk_exposure: {
             amount_krw: result.estimatedExposureKrw ?? fallbackExposure,
             description: `현재 변동성 기준 약 ${(result.estimatedExposureKrw ?? fallbackExposure).toLocaleString()}원 수준의 환율 리스크 노출이 예상됩니다.`,

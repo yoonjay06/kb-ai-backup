@@ -33,6 +33,9 @@ public record TradeRiskConsultResponse(
         @Schema(description = "1개월 예상 상단 환율", example = "1518.97")
         double expectedRangeMax,
 
+        @Schema(description = "최근 환율 데이터")
+        List<Double> recentRates,
+
         @Schema(description = "예상 환리스크 노출액(KRW)", example = "3807000")
         long estimatedExposureKrw,
 

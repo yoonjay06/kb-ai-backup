@@ -1,11 +1,38 @@
 // src/pages/Dashboard.jsx
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
+import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import styled from 'styled-components';
-import { mockRateTrend } from '../mock/mockTradeRisk';
 import { fetchTradeRiskConsult } from '../services/api';
 import { useDarkMode } from '../hooks/useDarkMode';
+
+function formatKrw(value) {
+    return `${Number(value ?? 0).toLocaleString()}원`;
+}
+
+function cleanReportLine(line) {
+    return line
+        .replace(/^#{1,6}\s*/, '')
+        .replace(/^\*\s*/, '')
+        .replace(/\*\*/g, '')
+        .trim();
+}
+
+function ReportContent({ text }) {
+    const lines = String(text ?? '')
+        .split('\n')
+        .map(cleanReportLine)
+        .filter(Boolean);
+
+    return (
+        <ReportText>
+            {lines.map((line, index) => {
+                const isHeading = /^\d+\.\s/.test(line);
+                return isHeading ? <strong key={`${line}-${index}`}>{line}</strong> : <span key={`${line}-${index}`}>{line}</span>;
+            })}
+        </ReportText>
+    );
+}
 
 export default function Dashboard() {
     const location = useLocation();
@@ -40,7 +67,7 @@ export default function Dashboard() {
             <Wrapper>
                 <LoadingBox>
                     <Spinner />
-                    <LoadingText>거래 정보를 분석하고 있어요...</LoadingText>
+                    <LoadingText>거래 정보를 분석하고 있습니다.</LoadingText>
                 </LoadingBox>
             </Wrapper>
         );
@@ -50,7 +77,7 @@ export default function Dashboard() {
         return (
             <Wrapper>
                 <ErrorBox>
-                    <ErrorTitle>분석에 실패했어요</ErrorTitle>
+                    <ErrorTitle>분석에 실패했습니다</ErrorTitle>
                     <ErrorText>{errorMessage}</ErrorText>
                     <ButtonRow>
                         <OutlineButton onClick={loadData}>다시 시도</OutlineButton>
@@ -63,6 +90,7 @@ export default function Dashboard() {
 
     const {
         volatility_analysis,
+        rate_trend,
         risk_exposure,
         recommended_strategy,
         matched_products,
@@ -76,6 +104,8 @@ export default function Dashboard() {
     const chartLineColor = isDark ? '#f3f4f6' : '#1A1A1A';
     const chartTickColor = isDark ? '#6b7280' : '#999';
     const displayCurrency = volatility_analysis.currency ?? inputData?.currency ?? 'USD';
+    const tradeAmount = inputData?.trade_amount ?? inputData?.tradeAmount ?? 0;
+    const trendData = rate_trend?.length ? rate_trend : [{ date: '현재', rate: volatility_analysis.current_rate }];
 
     return (
         <Wrapper>
@@ -83,9 +113,9 @@ export default function Dashboard() {
                 <SummaryItems>
                     <span>{inputData?.country ?? 'US'}</span>
                     <span>{displayCurrency}</span>
-                    <span>{Number(inputData?.trade_amount ?? 100000).toLocaleString()}</span>
+                    <span>{Number(tradeAmount).toLocaleString()}</span>
                 </SummaryItems>
-                <OutlineButton onClick={() => navigate('/')}>거래 현황으로</OutlineButton>
+                <OutlineButton onClick={() => navigate('/trades')}>내 거래로</OutlineButton>
             </SummaryBar>
 
             <DecisionPanel $level={riskLevel}>
@@ -97,8 +127,8 @@ export default function Dashboard() {
                     <Badge $level={riskLevel}>{recommended_hedge_ratio_pct ?? 0}% 헤지 검토</Badge>
                 </DecisionTop>
                 <DecisionText>
-                    예상 환율 범위 {volatility_analysis.expected_range.min.toLocaleString()}원~{volatility_analysis.expected_range.max.toLocaleString()}원,
-                    예상 노출액 약 {risk_exposure.amount_krw.toLocaleString()}원입니다.
+                    예상 {displayCurrency}/KRW 범위는 {volatility_analysis.expected_range.min.toLocaleString()}원~
+                    {volatility_analysis.expected_range.max.toLocaleString()}원이고, 예상 노출액은 약 {formatKrw(risk_exposure.amount_krw)}입니다.
                 </DecisionText>
             </DecisionPanel>
 
@@ -112,12 +142,13 @@ export default function Dashboard() {
             </Card>
 
             <Card>
-                <CardLabel>최근 환율 추이</CardLabel>
-                <ResponsiveContainer width="100%" height={160}>
-                    <LineChart data={mockRateTrend}>
+                <CardLabel>최근 {displayCurrency}/KRW 환율 추이</CardLabel>
+                <ResponsiveContainer width="100%" height={170}>
+                    <LineChart data={trendData}>
                         <XAxis dataKey="date" hide />
-                        <YAxis domain={['auto', 'auto']} width={44} tick={{ fontSize: 11, fill: chartTickColor }} axisLine={false} tickLine={false} />
+                        <YAxis domain={['auto', 'auto']} width={48} tick={{ fontSize: 11, fill: chartTickColor }} axisLine={false} tickLine={false} />
                         <Tooltip
+                            formatter={(value) => [`${Number(value).toLocaleString()}원`, `${displayCurrency}/KRW`]}
                             contentStyle={{
                                 background: isDark ? '#1f2028' : '#fff',
                                 border: `1px solid ${isDark ? '#2e303a' : '#eaeaea'}`,
@@ -134,11 +165,11 @@ export default function Dashboard() {
                 <Card>
                     <CardLabel>환율 변동성</CardLabel>
                     <VolatilityValue>{volatility_analysis.annualized_volatility_pct}%</VolatilityValue>
-                    <CardSub>최근 환율 기준 연환산 표준편차입니다.</CardSub>
+                    <CardSub>최근 {displayCurrency}/KRW 환율 기준 연환산 표준편차입니다.</CardSub>
                 </Card>
                 <Card>
                     <CardLabel>예상 리스크 노출액</CardLabel>
-                    <ExposureValue>{risk_exposure.amount_krw.toLocaleString()}원</ExposureValue>
+                    <ExposureValue>{formatKrw(risk_exposure.amount_krw)}</ExposureValue>
                     <CardSub>{risk_exposure.description}</CardSub>
                 </Card>
             </CardGrid>
@@ -173,7 +204,7 @@ export default function Dashboard() {
 
             <ReportBox>
                 <CardLabel>AI 보강 설명</CardLabel>
-                <p>{summary_report}</p>
+                <ReportContent text={summary_report} />
             </ReportBox>
         </Wrapper>
     );
@@ -432,4 +463,21 @@ const ReportBox = styled.div`
     font-size: 13px;
     line-height: 1.7;
     color: var(--text-h);
+`;
+
+const ReportText = styled.div`
+    display: grid;
+    gap: 8px;
+
+    strong {
+        display: block;
+        margin-top: 8px;
+        font-size: 14px;
+        color: var(--text-h);
+    }
+
+    span {
+        display: block;
+        color: var(--text-h);
+    }
 `;

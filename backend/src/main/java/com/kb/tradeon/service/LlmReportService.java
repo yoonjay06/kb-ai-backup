@@ -145,6 +145,7 @@ public class LlmReportService {
                 riskGrade.getLabel(),
                 expectedRangeMin,
                 expectedRangeMax,
+                rates.stream().map(this::round).toList(),
                 estimatedExposureKrw,
                 hedgeRatioPct,
                 actionItems,

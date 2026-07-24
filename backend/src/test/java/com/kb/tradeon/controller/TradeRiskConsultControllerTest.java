@@ -44,6 +44,7 @@ class TradeRiskConsultControllerTest {
                         "중위험",
                         1442.83,
                         1518.97,
+                        List.of(1478.0, 1480.9),
                         3807000L,
                         40,
                         List.of("선물환 만기일 확인"),
