@@ -4,6 +4,7 @@ export async function fetchTradeRiskConsult(formData) {
     const payload = {
         tradeType: formData.tradeType ?? formData.trade_type,
         tradeAmount: Number(formData.tradeAmount ?? formData.trade_amount),
+        currency: formData.currency ?? 'USD',
         settlementDate: formData.settlementDate ?? formData.settlement_date,
         hasContract: Boolean(formData.hasContract ?? formData.has_contract),
         hasLetterOfCredit: Boolean(formData.hasLetterOfCredit ?? formData.has_letter_of_credit),
@@ -72,17 +73,23 @@ function mapTradeRiskResponse(result) {
     const monthlyMovePct = result.annualizedVolatilityPct / Math.sqrt(12);
     const rangeOffset = result.latestRate * (monthlyMovePct / 100);
     const fallbackExposure = Math.round(result.tradeAmount * rangeOffset);
+    const trendRates = (result.recentRates ?? []).slice(-30);
 
     return {
         volatility_analysis: {
             annualized_volatility_pct: result.annualizedVolatilityPct,
             risk_grade: result.riskGrade,
             current_rate: result.latestRate,
+            currency: result.currency ?? 'USD',
             expected_range: {
                 min: result.expectedRangeMin ?? Math.round((result.latestRate - rangeOffset) * 100) / 100,
                 max: result.expectedRangeMax ?? Math.round((result.latestRate + rangeOffset) * 100) / 100,
             },
         },
+        rate_trend: trendRates.map((rate, index, rates) => ({
+            date: (rates.length - index) + '일전',
+            rate,
+        })),
         risk_exposure: {
             amount_krw: result.estimatedExposureKrw ?? fallbackExposure,
             description: `현재 변동성 기준 약 ${(result.estimatedExposureKrw ?? fallbackExposure).toLocaleString()}원 수준의 환율 리스크 노출이 예상됩니다.`,

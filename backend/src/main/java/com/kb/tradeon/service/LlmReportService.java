@@ -45,7 +45,7 @@ public class LlmReportService {
     }
 
     public TradeRiskConsultResponse generateReport(String tradeType, long tradeAmount) {
-        return generateReport(tradeType, tradeAmount, ProductEligibilityCriteria.defaultCriteria());
+        return generateReport(tradeType, tradeAmount, "USD", ProductEligibilityCriteria.defaultCriteria());
     }
 
     public TradeRiskConsultResponse generateReport(TradeRiskConsultRequest request) {
@@ -56,13 +56,18 @@ public class LlmReportService {
                 request.sme(),
                 request.settlementDate()
         );
-        return generateReport(request.tradeType(), request.tradeAmount(), criteria);
+        return generateReport(request.tradeType(), request.tradeAmount(), normalizeCurrency(request.currency()), criteria);
     }
 
     public TradeRiskConsultResponse generateReport(String tradeType, long tradeAmount, ProductEligibilityCriteria criteria) {
-        log.info("trade risk consult started. tradeType={}, tradeAmount={}", tradeType, tradeAmount);
+        return generateReport(tradeType, tradeAmount, "USD", criteria);
+    }
 
-        List<Double> rates = ecosClient.fetchRecentDailyRates(60);
+    public TradeRiskConsultResponse generateReport(String tradeType, long tradeAmount, String currency, ProductEligibilityCriteria criteria) {
+        String normalizedCurrency = normalizeCurrency(currency);
+        log.info("trade risk consult started. tradeType={}, currency={}, tradeAmount={}", tradeType, normalizedCurrency, tradeAmount);
+
+        List<Double> rates = ecosClient.fetchRecentDailyRates(normalizedCurrency, 60);
         double latestRate = rates.get(rates.size() - 1);
         double volatility = volatilityService.calculateAnnualizedVolatility(rates);
         VolatilityService.RiskGrade riskGrade = volatilityService.determineRiskGrade(volatility);
@@ -80,6 +85,7 @@ public class LlmReportService {
         String fallbackReport = buildFallbackReport(
                 tradeType,
                 tradeAmount,
+                normalizedCurrency,
                 rates,
                 volatility,
                 riskGrade,
@@ -94,6 +100,7 @@ public class LlmReportService {
         String prompt = promptBuilder.buildRecommendationPrompt(
                 tradeType,
                 tradeAmount,
+                normalizedCurrency,
                 rates,
                 volatility,
                 riskGrade,
@@ -109,6 +116,7 @@ public class LlmReportService {
         ConsultHistory history = consultHistoryRepository.save(new ConsultHistory(
                 tradeType,
                 tradeAmount,
+                normalizedCurrency,
                 latestRate,
                 roundedVolatility,
                 riskGrade.getLabel(),
@@ -131,11 +139,16 @@ public class LlmReportService {
                 history.getId(),
                 tradeType,
                 tradeAmount,
+                normalizedCurrency,
                 latestRate,
                 roundedVolatility,
                 riskGrade.getLabel(),
                 expectedRangeMin,
                 expectedRangeMax,
+                rates.stream()
+                        .skip(Math.max(0, rates.size() - 30))
+                        .map(this::round)
+                        .toList(),
                 estimatedExposureKrw,
                 hedgeRatioPct,
                 actionItems,
@@ -190,6 +203,7 @@ public class LlmReportService {
     private String buildFallbackReport(
             String tradeType,
             long tradeAmount,
+            String currency,
             List<Double> rates,
             double volatility,
             VolatilityService.RiskGrade riskGrade,
@@ -203,7 +217,7 @@ public class LlmReportService {
     ) {
         return """
                 1. 핵심 요약
-                %s 거래 %,d달러 기준 최신 USD/KRW 환율은 %.2f원이며, 현재 위험 등급은 %s입니다.
+                %s 거래 %,d%s 기준 최신 %s/KRW 환율은 %.2f원이며, 현재 위험 등급은 %s입니다.
 
                 2. 환율 리스크 판단
                 최근 %d개 환율 데이터 기준 연환산 변동성은 %.2f%%입니다.
@@ -225,6 +239,8 @@ public class LlmReportService {
                 """.formatted(
                 tradeTypeLabel(tradeType),
                 tradeAmount,
+                currencyUnitLabel(currency),
+                currency,
                 rates.get(rates.size() - 1),
                 riskGrade.getLabel(),
                 rates.size(),
@@ -241,6 +257,25 @@ public class LlmReportService {
 
     private String tradeTypeLabel(String tradeType) {
         return "export".equals(tradeType) ? "수출" : "수입";
+    }
+
+    private String normalizeCurrency(String currency) {
+        if (currency == null || currency.isBlank()) {
+            return "USD";
+        }
+        return switch (currency.toUpperCase()) {
+            case "CNY" -> "CNY";
+            case "JPY" -> "JPY";
+            default -> "USD";
+        };
+    }
+
+    private String currencyUnitLabel(String currency) {
+        return switch (currency) {
+            case "CNY" -> "위안";
+            case "JPY" -> "엔";
+            default -> "달러";
+        };
     }
 
     private String formatBulletList(List<String> values) {

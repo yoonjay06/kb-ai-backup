@@ -5,6 +5,7 @@ import LogoMark from '../LogoMark';
 
 const NAV_ITEMS = [
     { label: '홈', to: '/' },
+    { label: '내 거래', to: '/trades' },
     { label: '상품안내', to: '/products' },
 ];
 
@@ -20,7 +21,7 @@ export default function Header() {
                 </Brand>
                 <Nav>
                     {NAV_ITEMS.map((item) => (
-                        <NavLink key={item.to} to={item.to} $active={location.pathname === item.to}>
+                        <NavLink key={item.to} to={item.to} $active={location.pathname === item.to || (item.to !== '/' && location.pathname.startsWith(item.to))}>
                             {item.label}
                         </NavLink>
                     ))}

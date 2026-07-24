@@ -1,8 +1,8 @@
 // src/pages/InputForm.jsx
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
-import { createManagedTrade, fetchManagedTradeStatuses } from '../services/api';
+import { createManagedTrade } from '../services/api';
 
 const INITIAL_FORM = {
     country: 'US',
@@ -49,6 +49,33 @@ const CURRENCY_META = {
     },
 };
 
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function getTodayDateString() {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
+function formatDateInput(value) {
+    const digits = value.replace(/\D/g, '').slice(0, 8);
+
+    if (digits.length <= 4) return digits;
+    if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+    return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
+}
+
+function isValidDateString(value) {
+    if (!DATE_PATTERN.test(value)) return false;
+
+    const [year, month, day] = value.split('-').map(Number);
+    if (year < 1000 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+
+    const lastDay = new Date(year, month, 0).getDate();
+    return day <= lastDay;
+}
 function validate(formData) {
     const errors = {};
 
@@ -61,27 +88,14 @@ function validate(formData) {
     }
 
     if (!formData.settlement_date) {
-        errors.settlement_date = '결제 예정일을 선택해주세요.';
-    } else {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const selected = new Date(formData.settlement_date);
-        if (selected < today) {
-            errors.settlement_date = '결제 예정일은 오늘 이후여야 합니다.';
-        }
+        errors.settlement_date = '결제 예정일을 입력해주세요.';
+    } else if (!isValidDateString(formData.settlement_date)) {
+        errors.settlement_date = '결제 예정일은 YYYY-MM-DD 형식의 실제 날짜여야 합니다.';
+    } else if (formData.settlement_date < getTodayDateString()) {
+        errors.settlement_date = '결제 예정일은 오늘 이후여야 합니다.';
     }
 
     return errors;
-}
-
-function formatKrw(value) {
-    return `${Math.abs(Number(value ?? 0)).toLocaleString()}원`;
-}
-
-function signedKrw(value) {
-    const amount = Number(value ?? 0);
-    if (amount === 0) return '변화 없음';
-    return `${amount > 0 ? '+' : '-'}${formatKrw(amount)}`;
 }
 
 export default function InputForm() {
@@ -89,31 +103,24 @@ export default function InputForm() {
     const [formData, setFormData] = useState(INITIAL_FORM);
     const [errors, setErrors] = useState({});
     const [touched, setTouched] = useState({});
-    const [trades, setTrades] = useState([]);
-    const [tradeStatus, setTradeStatus] = useState('idle');
     const [submitStatus, setSubmitStatus] = useState('idle');
 
     const currencyMeta = CURRENCY_META[formData.currency] ?? CURRENCY_META.USD;
 
-    const loadTrades = () => {
-        setTradeStatus('loading');
-        fetchManagedTradeStatuses()
-            .then((result) => {
-                setTrades(result);
-                setTradeStatus('success');
-            })
-            .catch(() => {
-                setTradeStatus('error');
-            });
-    };
-
-    useEffect(() => {
-        loadTrades();
-    }, []);
 
     const handleChange = (e) => {
         const { name, value, type, checked } = e.target;
-        const nextFormData = { ...formData, [name]: type === 'checkbox' ? checked : value };
+        let nextValue = type === 'checkbox' ? checked : value;
+
+        if (name === 'settlement_date') {
+            nextValue = formatDateInput(value);
+
+            if (nextValue.length === 10 && !isValidDateString(nextValue)) {
+                return;
+            }
+        }
+
+        const nextFormData = { ...formData, [name]: nextValue };
 
         if (name === 'currency') {
             nextFormData.country = CURRENCY_META[value]?.country ?? formData.country;
@@ -154,47 +161,8 @@ export default function InputForm() {
 
     return (
         <Wrapper>
-            <Title>내 거래 환율 리스크 모니터</Title>
-            <MonitorPanel>
-                <PanelHeader>
-                    <PanelTitle>관리 중인 거래</PanelTitle>
-                    <RefreshButton type="button" onClick={loadTrades}>새로고침</RefreshButton>
-                </PanelHeader>
-                {tradeStatus === 'loading' && <MutedText>거래 현황을 불러오는 중입니다.</MutedText>}
-                {tradeStatus === 'error' && <MutedText>거래 현황을 불러오지 못했습니다.</MutedText>}
-                {tradeStatus === 'success' && trades.length === 0 && (
-                    <MutedText>아직 등록된 거래가 없습니다. 아래에서 첫 거래를 등록하세요.</MutedText>
-                )}
-                {trades.slice(0, 3).map((trade) => (
-                    <TradeCard key={trade.tradeId} $status={trade.status}>
-                        <TradeTop>
-                            <strong>{trade.country} {trade.tradeType === 'export' ? '수출' : '수입'}</strong>
-                            <StatusBadge $status={trade.status}>{trade.statusLabel}</StatusBadge>
-                        </TradeTop>
-                        <TradeMeta>
-                            {trade.currency} {Number(trade.tradeAmount).toLocaleString()} · 결제 {trade.settlementDate}
-                        </TradeMeta>
-                        <MetricGrid>
-                            <Metric>
-                                <span>현재 환율</span>
-                                <strong>{Number(trade.currentRate).toLocaleString()}원</strong>
-                            </Metric>
-                            <Metric>
-                                <span>예상금액 변화</span>
-                                <strong className={Number(trade.changeFromPreviousKrw) < 0 ? 'down' : 'up'}>{signedKrw(trade.changeFromPreviousKrw)}</strong>
-                            </Metric>
-                        </MetricGrid>
-                        <TradeMessage>{trade.message}</TradeMessage>
-                        <ActionList>
-                            {trade.todayActions.slice(0, 3).map((action) => (
-                                <li key={action}>{action}</li>
-                            ))}
-                        </ActionList>
-                    </TradeCard>
-                ))}
-            </MonitorPanel>
-
-            <Title>수출입 거래 등록</Title>
+            <PageTitle>수출입 거래 리스크 분석</PageTitle>
+            <Title>거래 조건 입력</Title>
             <form onSubmit={handleSubmit} noValidate>
                 <Field>
                     <Label>거래유형</Label>
@@ -243,13 +211,17 @@ export default function InputForm() {
                 <Field>
                     <Label>결제 예정일</Label>
                     <Input
-                        type="date"
+                        type="text"
                         name="settlement_date"
                         value={formData.settlement_date}
                         onChange={handleChange}
                         onBlur={handleBlur}
+                        placeholder="YYYY-MM-DD"
+                        inputMode="numeric"
+                        maxLength={10}
                         $hasError={!!errors.settlement_date}
                     />
+                    <FieldHint>결제 예정일은 오늘 이후 날짜로 입력해주세요.</FieldHint>
                     {errors.settlement_date && <ErrorText>{errors.settlement_date}</ErrorText>}
                 </Field>
 
@@ -315,127 +287,17 @@ const Wrapper = styled.div`
     padding: 2rem;
 `;
 
-const Title = styled.h1`
-    font-size: 22px;
+const PageTitle = styled.h1`
+    font-size: clamp(26px, 7vw, 34px);
+    line-height: 1.2;
+    color: var(--text-h);
     margin-bottom: 1.5rem;
 `;
 
-const MonitorPanel = styled.section`
-    border: 1px solid var(--border);
-    border-radius: var(--radius-card);
-    padding: 1rem;
-    margin-bottom: 2rem;
-    background: var(--bg-surface);
-`;
-
-const PanelHeader = styled.div`
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.75rem;
-`;
-
-const PanelTitle = styled.h2`
-    font-size: 15px;
-`;
-
-const RefreshButton = styled.button`
-    border: 1px solid var(--border);
-    border-radius: var(--radius-button);
-    background: var(--bg);
+const Title = styled.h2`
+    font-size: 18px;
     color: var(--text-h);
-    padding: 6px 10px;
-    cursor: pointer;
-`;
-
-const MutedText = styled.p`
-    font-size: 13px;
-    color: var(--text);
-`;
-
-const STATUS_COLORS = {
-    stable: { bg: 'var(--success-bg)', text: 'var(--success-text)' },
-    caution: { bg: 'var(--warning-bg)', text: 'var(--warning-text)' },
-    risk: { bg: 'var(--danger-bg)', text: 'var(--danger-text)' },
-};
-
-const TradeCard = styled.article`
-    border: 1px solid var(--border);
-    border-left: 4px solid ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--border)'};
-    border-radius: var(--radius-card);
-    padding: 0.9rem;
-    margin-top: 0.75rem;
-    background: var(--bg);
-`;
-
-const TradeTop = styled.div`
-    display: flex;
-    justify-content: space-between;
-    gap: 0.75rem;
-    color: var(--text-h);
-    font-size: 14px;
-`;
-
-const StatusBadge = styled.span`
-    font-size: 12px;
-    padding: 3px 9px;
-    border-radius: 999px;
-    background: ${(props) => STATUS_COLORS[props.$status]?.bg ?? 'var(--bg-surface)'};
-    color: ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--text)'};
-`;
-
-const TradeMeta = styled.p`
-    margin-top: 4px;
-    color: var(--text);
-    font-size: 12px;
-`;
-
-const MetricGrid = styled.div`
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    margin-top: 10px;
-`;
-
-const Metric = styled.div`
-    border: 1px solid var(--border);
-    border-radius: var(--radius-button);
-    padding: 8px;
-
-    span {
-        display: block;
-        font-size: 11px;
-        color: var(--text);
-    }
-
-    strong {
-        display: block;
-        margin-top: 2px;
-        color: var(--text-h);
-        font-size: 13px;
-    }
-
-    .down {
-        color: var(--danger-text);
-    }
-
-    .up {
-        color: var(--success-text);
-    }
-`;
-
-const TradeMessage = styled.p`
-    margin-top: 8px;
-    font-size: 13px;
-    color: var(--text-h);
-`;
-
-const ActionList = styled.ul`
-    margin: 8px 0 0;
-    padding-left: 1.1rem;
-    color: var(--text);
-    font-size: 12px;
-    line-height: 1.5;
+    margin-bottom: 1rem;
 `;
 
 const Field = styled.div`

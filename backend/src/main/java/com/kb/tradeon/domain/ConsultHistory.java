@@ -28,6 +28,9 @@ public class ConsultHistory {
     @Column(name = "trade_amount", nullable = false)
     private Long tradeAmount;
 
+    @Column
+    private String currency;
+
     @Column(name = "latest_rate", nullable = false)
     private Double latestRate;
 
@@ -62,6 +65,7 @@ public class ConsultHistory {
     public ConsultHistory(
             String tradeType,
             Long tradeAmount,
+            String currency,
             Double latestRate,
             Double annualizedVolatilityPct,
             String riskGrade,
@@ -73,6 +77,7 @@ public class ConsultHistory {
     ) {
         this.tradeType = tradeType;
         this.tradeAmount = tradeAmount;
+        this.currency = currency;
         this.latestRate = latestRate;
         this.annualizedVolatilityPct = annualizedVolatilityPct;
         this.riskGrade = riskGrade;
