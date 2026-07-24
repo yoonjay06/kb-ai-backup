@@ -4,6 +4,7 @@ export async function fetchTradeRiskConsult(formData) {
     const payload = {
         tradeType: formData.tradeType ?? formData.trade_type,
         tradeAmount: Number(formData.tradeAmount ?? formData.trade_amount),
+        currency: formData.currency ?? 'USD',
         settlementDate: formData.settlementDate ?? formData.settlement_date,
         hasContract: Boolean(formData.hasContract ?? formData.has_contract),
         hasLetterOfCredit: Boolean(formData.hasLetterOfCredit ?? formData.has_letter_of_credit),
@@ -78,6 +79,7 @@ function mapTradeRiskResponse(result) {
             annualized_volatility_pct: result.annualizedVolatilityPct,
             risk_grade: result.riskGrade,
             current_rate: result.latestRate,
+            currency: result.currency ?? 'USD',
             expected_range: {
                 min: result.expectedRangeMin ?? Math.round((result.latestRate - rangeOffset) * 100) / 100,
                 max: result.expectedRangeMax ?? Math.round((result.latestRate + rangeOffset) * 100) / 100,

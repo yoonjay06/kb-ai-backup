@@ -44,7 +44,7 @@ class LlmReportServiceTest {
                 .mapToDouble(i -> 1470.0 + Math.sin(i / 4.0) * 12.0 + (i % 7) * 0.7)
                 .boxed()
                 .toList();
-        when(ecosClient.fetchRecentDailyRates(60)).thenReturn(rates);
+        when(ecosClient.fetchRecentDailyRates("USD", 60)).thenReturn(rates);
         when(strategyMatcher.matchHedgeStrategy(any(), any(Long.class)))
                 .thenReturn(List.of("일일 환율 모니터링", "목표환율 도달 시 실행 준비"));
         when(strategyMatcher.matchProducts("export"))
@@ -69,5 +69,48 @@ class LlmReportServiceTest {
         assertThat(response.report()).contains("4. 오늘 할 일\n1. 현재 환율과 목표환율 차이를 확인하세요.");
         assertThat(response.report()).doesNotContain("GEMINI_API_KEY", "LLM 보강 생략");
         assertThat(response.report()).doesNotContain("[일일 환율 모니터링");
+    }
+
+    @Test
+    void usesRequestedCurrencyForRiskReportRates() {
+        EcosClient ecosClient = mock(EcosClient.class);
+        StrategyMatcher strategyMatcher = mock(StrategyMatcher.class);
+        ConsultHistoryRepository consultHistoryRepository = mock(ConsultHistoryRepository.class);
+        LlmClient llmClient = new LlmClient(
+                WebClient.builder(),
+                mock(HedgeScenarioTool.class),
+                "",
+                "gemini-3-flash-preview",
+                "gemini-3.5-flash"
+        );
+        LlmReportService service = new LlmReportService(
+                ecosClient,
+                new VolatilityService(),
+                strategyMatcher,
+                new LlmPromptBuilder(),
+                llmClient,
+                consultHistoryRepository
+        );
+        List<Double> rates = IntStream.range(0, 60)
+                .mapToDouble(i -> 9.7 + Math.sin(i / 4.0) * 0.08 + (i % 7) * 0.01)
+                .boxed()
+                .toList();
+        when(ecosClient.fetchRecentDailyRates("JPY", 60)).thenReturn(rates);
+        when(strategyMatcher.matchHedgeStrategy(any(), any(Long.class)))
+                .thenReturn(List.of("일일 환율 모니터링"));
+        when(strategyMatcher.matchProducts("import")).thenReturn(List.of());
+        when(consultHistoryRepository.save(any(ConsultHistory.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        TradeRiskConsultResponse response = service.generateReport(
+                "import",
+                8_000_000L,
+                "JPY",
+                ProductEligibilityCriteria.defaultCriteria()
+        );
+
+        assertThat(response.currency()).isEqualTo("JPY");
+        assertThat(response.latestRate()).isLessThan(20.0);
+        assertThat(response.report()).contains("JPY/KRW");
     }
 }

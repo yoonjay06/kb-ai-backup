@@ -20,6 +20,10 @@ public record TradeRiskConsultRequest(
         @Positive(message = "tradeAmount는 0보다 커야 합니다.")
         Long tradeAmount,
 
+        @Schema(description = "결제 통화", example = "USD", allowableValues = {"USD", "CNY", "JPY"})
+        @Pattern(regexp = "USD|CNY|JPY", message = "currency는 USD, CNY, JPY만 허용합니다.")
+        String currency,
+
         @Schema(description = "결제 예정일", example = "2026-09-30")
         LocalDate settlementDate,
 

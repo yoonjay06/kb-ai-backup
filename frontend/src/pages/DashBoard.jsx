@@ -75,13 +75,14 @@ export default function Dashboard() {
     const riskLevel = riskClassMap[volatility_analysis.risk_grade] || 'medium';
     const chartLineColor = isDark ? '#f3f4f6' : '#1A1A1A';
     const chartTickColor = isDark ? '#6b7280' : '#999';
+    const displayCurrency = volatility_analysis.currency ?? inputData?.currency ?? 'USD';
 
     return (
         <Wrapper>
             <SummaryBar>
                 <SummaryItems>
                     <span>{inputData?.country ?? 'US'}</span>
-                    <span>{inputData?.currency ?? 'USD'}</span>
+                    <span>{displayCurrency}</span>
                     <span>{Number(inputData?.trade_amount ?? 100000).toLocaleString()}</span>
                 </SummaryItems>
                 <OutlineButton onClick={() => navigate('/')}>거래 현황으로</OutlineButton>

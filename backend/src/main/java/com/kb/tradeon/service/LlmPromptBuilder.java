@@ -11,6 +11,7 @@ public class LlmPromptBuilder {
     public String buildRecommendationPrompt(
             String tradeType,
             long tradeAmount,
+            String currency,
             List<Double> rates,
             double annualizedVolatilityPct,
             VolatilityService.RiskGrade riskGrade,
@@ -27,8 +28,8 @@ public class LlmPromptBuilder {
 
                 [입력]
                 - 거래 유형: %s
-                - 거래 금액: %d
-                - 최신 USD/KRW 환율: %.2f
+                - 거래 금액: %d %s
+                - 최신 %s/KRW 환율: %.2f
                 - 환율 데이터 수: %d
                 - 연환산 변동성: %.2f%%
                 - 위험 등급: %s
@@ -44,6 +45,8 @@ public class LlmPromptBuilder {
                 """.formatted(
                 tradeType,
                 tradeAmount,
+                currency,
+                currency,
                 latestRate,
                 rates.size(),
                 annualizedVolatilityPct,

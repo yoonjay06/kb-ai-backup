@@ -15,7 +15,10 @@ public record TradeRiskConsultResponse(
         @Schema(description = "거래 금액", example = "100000")
         long tradeAmount,
 
-        @Schema(description = "최신 USD/KRW 환율", example = "1480.9")
+        @Schema(description = "결제 통화", example = "USD")
+        String currency,
+
+        @Schema(description = "최신 결제통화/KRW 환율", example = "1480.9")
         double latestRate,
 
         @Schema(description = "연환산 변동성(%)", example = "8.9")

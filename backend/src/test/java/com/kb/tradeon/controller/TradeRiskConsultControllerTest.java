@@ -38,6 +38,7 @@ class TradeRiskConsultControllerTest {
                         1L,
                         "export",
                         100000L,
+                        "USD",
                         1480.9,
                         8.9,
                         "중위험",
@@ -69,6 +70,7 @@ class TradeRiskConsultControllerTest {
                                 {
                                   "tradeType": "export",
                                   "tradeAmount": 100000,
+                                  "currency": "USD",
                                   "settlementDate": "2026-09-30",
                                   "hasContract": true,
                                   "hasLetterOfCredit": false,
@@ -80,6 +82,7 @@ class TradeRiskConsultControllerTest {
                 .andExpect(jsonPath("$.consultHistoryId").value(1))
                 .andExpect(jsonPath("$.tradeType").value("export"))
                 .andExpect(jsonPath("$.tradeAmount").value(100000))
+                .andExpect(jsonPath("$.currency").value("USD"))
                 .andExpect(jsonPath("$.riskGrade").value("중위험"))
                 .andExpect(jsonPath("$.estimatedExposureKrw").value(3807000))
                 .andExpect(jsonPath("$.recommendedHedgeRatioPct").value(40))

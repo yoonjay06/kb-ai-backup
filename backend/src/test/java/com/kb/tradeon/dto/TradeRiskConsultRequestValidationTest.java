@@ -12,16 +12,16 @@ class TradeRiskConsultRequestValidationTest {
 
     @Test
     void validatesTradeRiskConsultRequest() {
-        TradeRiskConsultRequest request = new TradeRiskConsultRequest("domestic", 0L, null, null, null, null, null);
+        TradeRiskConsultRequest request = new TradeRiskConsultRequest("domestic", 0L, "EUR", null, null, null, null, null);
 
         assertThat(validator.validate(request))
                 .extracting(error -> error.getPropertyPath().toString())
-                .contains("tradeType", "tradeAmount");
+                .contains("tradeType", "tradeAmount", "currency");
     }
 
     @Test
     void acceptsValidTradeRiskConsultRequest() {
-        TradeRiskConsultRequest request = new TradeRiskConsultRequest("export", 100000L, null, null, null, null, null);
+        TradeRiskConsultRequest request = new TradeRiskConsultRequest("export", 100000L, "JPY", null, null, null, null, null);
 
         assertThat(validator.validate(request)).isEmpty();
     }
