@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import styled from 'styled-components';
-import { fetchTradeRiskConsult } from '../services/api';
+import { fetchManagedTradeStatus, fetchTradeRiskConsult } from '../services/api';
 import { useDarkMode } from '../hooks/useDarkMode';
 
 function formatKrw(value) {
@@ -41,14 +41,21 @@ export default function Dashboard() {
     const inputData = location.state;
 
     const [data, setData] = useState(null);
+    const [managedStatus, setManagedStatus] = useState(null);
     const [status, setStatus] = useState('loading');
     const [errorMessage, setErrorMessage] = useState('');
 
     const loadData = () => {
         setStatus('loading');
-        fetchTradeRiskConsult(inputData)
-            .then((result) => {
+        setManagedStatus(null);
+
+        const managedTradeId = inputData?.managedTradeId ?? inputData?.tradeId;
+        const statusRequest = managedTradeId ? fetchManagedTradeStatus(managedTradeId) : Promise.resolve(null);
+
+        Promise.all([fetchTradeRiskConsult(inputData), statusRequest])
+            .then(([result, tradeStatus]) => {
                 setData(result);
+                setManagedStatus(tradeStatus);
                 setStatus('success');
             })
             .catch((err) => {
@@ -99,13 +106,17 @@ export default function Dashboard() {
         action_items,
     } = data;
 
-    const riskClassMap = { 저위험: 'low', 중위험: 'medium', 고위험: 'high' };
-    const riskLevel = riskClassMap[volatility_analysis.risk_grade] || 'medium';
+    const riskClassMap = { '\uC800\uC704\uD5D8': 'low', '\uC911\uC704\uD5D8': 'medium', '\uACE0\uC704\uD5D8': 'high', stable: 'low', caution: 'medium', risk: 'high' };
+    const displayedStatusLabel = managedStatus?.statusLabel ?? volatility_analysis.risk_grade;
+    const riskLevel = riskClassMap[managedStatus?.status ?? volatility_analysis.risk_grade] || 'medium';
     const chartLineColor = isDark ? '#f3f4f6' : '#1A1A1A';
     const chartTickColor = isDark ? '#6b7280' : '#999';
     const displayCurrency = volatility_analysis.currency ?? inputData?.currency ?? 'USD';
     const tradeAmount = inputData?.trade_amount ?? inputData?.tradeAmount ?? 0;
-    const trendData = rate_trend?.length ? rate_trend : [{ date: '현재', rate: volatility_analysis.current_rate }];
+    const trendData = rate_trend?.length ? rate_trend : [{ date: '\uD604\uC7AC', rate: volatility_analysis.current_rate }];
+    const displayedActions = managedStatus?.todayActions?.length ? managedStatus.todayActions : action_items;
+    const displayedExposure = managedStatus?.estimatedLossKrw ?? risk_exposure.amount_krw;
+    const displayedCurrentRate = managedStatus?.currentRate ?? volatility_analysis.current_rate;
 
     return (
         <Wrapper>
@@ -122,20 +133,20 @@ export default function Dashboard() {
                 <DecisionTop>
                     <div>
                         <CardLabel>현재 판단</CardLabel>
-                        <DecisionTitle>{volatility_analysis.risk_grade}</DecisionTitle>
+                        <DecisionTitle>{displayedStatusLabel}</DecisionTitle>
                     </div>
                     <Badge $level={riskLevel}>{recommended_hedge_ratio_pct ?? 0}% 헤지 검토</Badge>
                 </DecisionTop>
                 <DecisionText>
-                    예상 {displayCurrency}/KRW 범위는 {volatility_analysis.expected_range.min.toLocaleString()}원~
-                    {volatility_analysis.expected_range.max.toLocaleString()}원이고, 예상 노출액은 약 {formatKrw(risk_exposure.amount_krw)}입니다.
+                    {managedStatus?.message ??
+                        ('\uD604\uC7AC ' + displayCurrency + '/KRW \uD658\uC728\uC740 ' + Number(displayedCurrentRate).toLocaleString() + '\uC6D0\uC774\uACE0 \uC608\uC0C1 \uB178\uCD9C\uC561\uC740 \uC57D ' + formatKrw(displayedExposure) + '\uC785\uB2C8\uB2E4.')}
                 </DecisionText>
             </DecisionPanel>
 
             <Card>
                 <CardLabel>오늘 해야 할 일</CardLabel>
                 <ActionList>
-                    {action_items.map((action) => (
+                    {displayedActions.map((action) => (
                         <li key={action}>{action}</li>
                     ))}
                 </ActionList>
@@ -169,7 +180,7 @@ export default function Dashboard() {
                 </Card>
                 <Card>
                     <CardLabel>예상 리스크 노출액</CardLabel>
-                    <ExposureValue>{formatKrw(risk_exposure.amount_krw)}</ExposureValue>
+                    <ExposureValue>{formatKrw(displayedExposure)}</ExposureValue>
                     <CardSub>{risk_exposure.description}</CardSub>
                 </Card>
             </CardGrid>

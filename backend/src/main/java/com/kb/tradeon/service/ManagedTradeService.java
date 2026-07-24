@@ -69,6 +69,13 @@ public class ManagedTradeService {
                 .toList();
     }
 
+    public void delete(Long id) {
+        if (!managedTradeRepository.existsById(id)) {
+            throw new EntityNotFoundException("관리 거래를 찾을 수 없습니다. id=" + id);
+        }
+        managedTradeRepository.deleteById(id);
+    }
+
     private ManagedTradeStatusResponse buildStatus(ManagedTrade trade, double currentRate, double previousRate) {
         long expectedKrwAmount = Math.round(trade.getTradeAmount() * currentRate);
         long previousExpectedKrwAmount = Math.round(trade.getTradeAmount() * previousRate);

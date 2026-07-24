@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
-import { fetchManagedTradeStatuses } from '../services/api';
+import { deleteManagedTrade, fetchManagedTradeStatuses } from '../services/api';
 
 function formatKrw(value) {
     return `${Math.abs(Number(value ?? 0)).toLocaleString()}원`;
@@ -16,6 +16,7 @@ function signedKrw(value) {
 
 function toDashboardState(trade) {
     return {
+        managedTradeId: trade.tradeId,
         trade_type: trade.tradeType,
         country: trade.country,
         currency: trade.currency,
@@ -53,6 +54,20 @@ export default function TradeMonitor() {
         navigate('/dashboard', { state: toDashboardState(trade) });
     };
 
+    const handleDelete = async (event, trade) => {
+        event.stopPropagation();
+        if (!window.confirm('\uC774 \uAC70\uB798\uB97C \uC0AD\uC81C\uD560\uAE4C\uC694?')) {
+            return;
+        }
+
+        try {
+            await deleteManagedTrade(trade.tradeId);
+            setTrades((current) => current.filter((item) => item.tradeId !== trade.tradeId));
+        } catch {
+            window.alert('\uAC70\uB798 \uC0AD\uC81C\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.');
+        }
+    };
+
     return (
         <Wrapper>
             <HeaderRow>
@@ -83,7 +98,10 @@ export default function TradeMonitor() {
                                 <strong>{trade.country} {trade.tradeType === 'export' ? '수출' : '수입'} · {trade.currency} {Number(trade.tradeAmount).toLocaleString()}</strong>
                                 <TradeMeta>결제 {trade.settlementDate} · 현재 {Number(trade.currentRate).toLocaleString()}원 · 변화 {signedKrw(trade.changeFromPreviousKrw)}</TradeMeta>
                             </TradeMain>
-                            <StatusBadge $status={trade.status}>{trade.statusLabel}</StatusBadge>
+                            <CardActions>
+                                <StatusBadge $status={trade.status}>{trade.statusLabel}</StatusBadge>
+                                <DeleteButton type="button" onClick={(event) => handleDelete(event, trade)}>{'\uC0AD\uC81C'}</DeleteButton>
+                            </CardActions>
                         </TradeSummary>
                         <QuickGrid>
                             <Metric><span>예상 원화금액</span><strong>{formatKrw(trade.expectedKrwAmount)}</strong></Metric>
@@ -109,10 +127,12 @@ const PrimaryButton = styled(OutlineButton)`border-color: var(--accent); backgro
 const MutedText = styled.p`font-size: 13px; color: var(--text);`;
 const EmptyBox = styled.div`border: 1px solid var(--border); border-radius: var(--radius-card); padding: 1rem; color: var(--text); background: var(--bg-surface); strong, span { display: block; } strong { color: var(--text-h); margin-bottom: 4px; }`;
 const TradeList = styled.div`display: grid; gap: 0.6rem;`;
-const TradeCard = styled.button`width: 100%; text-align: left; border: 1px solid var(--border); border-left: 4px solid ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--border)'}; border-radius: var(--radius-card); padding: 0.75rem; background: var(--bg); cursor: pointer; &:hover { border-color: ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--accent)'}; }`;
+const TradeCard = styled.div`width: 100%; text-align: left; border: 1px solid var(--border); border-left: 4px solid ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--border)'}; border-radius: var(--radius-card); padding: 0.75rem; background: var(--bg); cursor: pointer; &:hover { border-color: ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--accent)'}; }`;
 const TradeSummary = styled.div`display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem;`;
 const TradeMain = styled.div`min-width: 0; strong { display: block; color: var(--text-h); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }`;
 const TradeMeta = styled.p`margin-top: 4px; color: var(--text); font-size: 12px;`;
+const CardActions = styled.div`display: flex; align-items: center; gap: 6px; flex-shrink: 0;`;
 const StatusBadge = styled.span`font-size: 12px; padding: 3px 9px; border-radius: 999px; background: ${(props) => STATUS_COLORS[props.$status]?.bg ?? 'var(--bg-surface)'}; color: ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--text)'}; white-space: nowrap;`;
+const DeleteButton = styled.button`border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--text); font-size: 12px; padding: 3px 8px; cursor: pointer; &:hover { border-color: var(--danger-text); color: var(--danger-text); }`;
 const QuickGrid = styled.div`display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; @media (max-width: 560px) { grid-template-columns: 1fr; }`;
 const Metric = styled.div`border: 1px solid var(--border); border-radius: var(--radius-button); padding: 7px 8px; span { display: block; color: var(--text); font-size: 11px; } strong { display: block; margin-top: 2px; color: var(--text-h); font-size: 12px; }`;

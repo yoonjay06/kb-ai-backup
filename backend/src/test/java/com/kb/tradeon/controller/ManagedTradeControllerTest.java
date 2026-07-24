@@ -16,6 +16,7 @@ import java.util.List;
 
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -100,5 +101,13 @@ class ManagedTradeControllerTest {
                 .andExpect(jsonPath("$[0].todayActions[0]").value("현재 환율과 목표환율 차이를 확인하세요."));
 
         verify(managedTradeService).findRecentStatuses();
+    }
+
+    @Test
+    void deletesManagedTrade() throws Exception {
+        mockMvc.perform(delete("/api/trades/1"))
+                .andExpect(status().isOk());
+
+        verify(managedTradeService).delete(1L);
     }
 }

@@ -151,8 +151,8 @@ export default function InputForm() {
 
         setSubmitStatus('loading');
         try {
-            await createManagedTrade(formData);
-            navigate('/dashboard', { state: formData });
+            const createdTrade = await createManagedTrade(formData);
+            navigate('/dashboard', { state: { ...formData, managedTradeId: createdTrade.id } });
         } catch (err) {
             setErrors((prev) => ({ ...prev, submit: err.message }));
             setSubmitStatus('error');

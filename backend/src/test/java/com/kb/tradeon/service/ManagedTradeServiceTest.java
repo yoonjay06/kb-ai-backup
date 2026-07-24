@@ -11,7 +11,9 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ManagedTradeServiceTest {
@@ -85,5 +87,22 @@ class ManagedTradeServiceTest {
         assertThat(response.currentRate()).isEqualTo(9.9);
         assertThat(response.expectedKrwAmount()).isEqualTo(79_200_000L);
         assertThat(response.changeFromPreviousKrw()).isEqualTo(800_000L);
+    }
+
+    @Test
+    void deletesManagedTradeWhenExists() {
+        when(managedTradeRepository.existsById(1L)).thenReturn(true);
+
+        service.delete(1L);
+
+        verify(managedTradeRepository).deleteById(1L);
+    }
+
+    @Test
+    void throwsWhenDeletingMissingManagedTrade() {
+        when(managedTradeRepository.existsById(99L)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.delete(99L))
+                .isInstanceOf(jakarta.persistence.EntityNotFoundException.class);
     }
 }

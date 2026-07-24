@@ -57,9 +57,29 @@ export async function fetchManagedTradeStatuses() {
     const response = await fetch(`${API_BASE_URL}/api/trades/statuses`);
     if (!response.ok) {
         const errorBody = await response.json().catch(() => null);
-        throw new Error(errorBody?.message ?? '거래 현황 조회에 실패했습니다.');
+        throw new Error(errorBody?.message ?? '\uAC70\uB798 \uD604\uD669 \uC870\uD68C\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.');
     }
     return response.json();
+}
+
+export async function fetchManagedTradeStatus(tradeId) {
+    const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}/status`);
+    if (!response.ok) {
+        const errorBody = await response.json().catch(() => null);
+        throw new Error(errorBody?.message ?? '\uAC70\uB798 \uC0C1\uD0DC \uC870\uD68C\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.');
+    }
+    return response.json();
+}
+
+export async function deleteManagedTrade(tradeId) {
+    const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}`, {
+        method: 'DELETE',
+    });
+
+    if (!response.ok) {
+        const errorBody = await response.json().catch(() => null);
+        throw new Error(errorBody?.message ?? '\uAC70\uB798 \uC0AD\uC81C\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.');
+    }
 }
 
 function toOptionalNumber(value) {
