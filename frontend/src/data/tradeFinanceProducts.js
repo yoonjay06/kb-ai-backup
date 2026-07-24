@@ -151,7 +151,20 @@ export const tradeFinanceProducts = [
     },
 ];
 
+function normalizeProductKey(value) {
+    return decodeURIComponent(value ?? '')
+        .replace(/\s+/g, '')
+        .replace(/[\s()/.-]/g, '')
+        .toLowerCase();
+}
+
 export function findTradeFinanceProduct(productIdOrName) {
     const decoded = decodeURIComponent(productIdOrName ?? '');
-    return tradeFinanceProducts.find((product) => product.id === decoded || product.name === decoded);
+    const normalized = normalizeProductKey(decoded);
+
+    return tradeFinanceProducts.find((product) => {
+        const productId = normalizeProductKey(product.id);
+        const productName = normalizeProductKey(product.name);
+        return product.id === decoded || product.name === decoded || productId === normalized || productName === normalized;
+    });
 }

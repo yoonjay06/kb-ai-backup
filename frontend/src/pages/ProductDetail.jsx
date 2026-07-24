@@ -13,7 +13,8 @@ export default function ProductDetail() {
     const location = useLocation();
     const navigate = useNavigate();
     const { id } = useParams();
-    const product = location.state ?? findTradeFinanceProduct(id);
+    const catalogProduct = findTradeFinanceProduct(id ?? location.state?.id ?? location.state?.name);
+    const product = catalogProduct ? { ...catalogProduct, ...(location.state ?? {}) } : location.state;
 
     if (!product) {
         return (
@@ -33,9 +34,9 @@ export default function ProductDetail() {
 
             <Hero>
                 <MetaRow>
-                    <TradeBadge>{tradeTypeLabel[product.trade_type]}</TradeBadge>
-                    <Category>{product.category}</Category>
-                    <Likelihood>{product.application_likelihood}</Likelihood>
+                    <TradeBadge>{tradeTypeLabel[product.trade_type] ?? '\uC0C1\uD488'}</TradeBadge>
+                    <Category>{product.category ?? '\uBB34\uC5ED\uAE08\uC735'}</Category>
+                    <Likelihood>{product.application_likelihood ?? '\uC870\uAC74 \uD655\uC778 \uD544\uC694'}</Likelihood>
                 </MetaRow>
                 <ProductName>{product.name}</ProductName>
                 <Description>{product.description}</Description>

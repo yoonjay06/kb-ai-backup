@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import styled from 'styled-components';
 import { fetchManagedTradeStatus, fetchTradeRiskConsult } from '../services/api';
+import { findTradeFinanceProduct } from '../data/tradeFinanceProducts';
 import { useDarkMode } from '../hooks/useDarkMode';
 
 function formatKrw(value) {
@@ -16,6 +17,16 @@ function cleanReportLine(line) {
         .replace(/^\*\s*/, '')
         .replace(/\*\*/g, '')
         .trim();
+}
+
+function enrichProduct(product) {
+    const catalogProduct = findTradeFinanceProduct(product.id ?? product.name);
+    return catalogProduct ? { ...catalogProduct, ...product } : product;
+}
+
+function productDetailPath(product) {
+    const catalogProduct = findTradeFinanceProduct(product.id ?? product.name);
+    return `/product/${catalogProduct?.id ?? encodeURIComponent(product.id ?? product.name)}`;
 }
 
 function ReportContent({ text }) {
@@ -117,6 +128,7 @@ export default function Dashboard() {
     const displayedActions = managedStatus?.todayActions?.length ? managedStatus.todayActions : action_items;
     const displayedExposure = managedStatus?.estimatedLossKrw ?? risk_exposure.amount_krw;
     const displayedCurrentRate = managedStatus?.currentRate ?? volatility_analysis.current_rate;
+    const displayProducts = matched_products.map(enrichProduct);
 
     return (
         <Wrapper>
@@ -195,18 +207,18 @@ export default function Dashboard() {
             </Card>
 
             <SectionTitle>신청 가능성 기준 추천 상품</SectionTitle>
-            {matched_products.map((product) => (
-                <ProductCard key={product.name} onClick={() => navigate(`/product/${encodeURIComponent(product.name)}`, { state: product })}>
+            {displayProducts.map((product) => (
+                <ProductCard key={product.name} onClick={() => navigate(productDetailPath(product), { state: product })}>
                     <ProductTop>
                         <ProductName>{product.name}</ProductName>
                         <Likelihood>{product.application_likelihood}</Likelihood>
                     </ProductTop>
                     <CardSub>{product.eligible_note}</CardSub>
-                    {product.missing_conditions.length > 0 && (
+                    {(product.missing_conditions ?? []).length > 0 && (
                         <MissingText>보완 필요: {product.missing_conditions.join(', ')}</MissingText>
                     )}
                     <ChecklistPreview>
-                        {product.document_checklist.slice(0, 3).map((item) => (
+                        {(product.document_checklist ?? []).slice(0, 3).map((item) => (
                             <li key={item}>{item}</li>
                         ))}
                     </ChecklistPreview>
