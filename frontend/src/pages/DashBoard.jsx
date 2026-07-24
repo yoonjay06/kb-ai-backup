@@ -1,9 +1,7 @@
 // src/pages/Dashboard.jsx
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import {
-    LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer,
-} from 'recharts';
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import styled from 'styled-components';
 import { mockRateTrend } from '../mock/mockTradeRisk';
 import { fetchTradeRiskConsult } from '../services/api';
@@ -16,7 +14,7 @@ export default function Dashboard() {
     const inputData = location.state;
 
     const [data, setData] = useState(null);
-    const [status, setStatus] = useState('loading'); // 'loading' | 'success' | 'error'
+    const [status, setStatus] = useState('loading');
     const [errorMessage, setErrorMessage] = useState('');
 
     const loadData = () => {
@@ -63,41 +61,61 @@ export default function Dashboard() {
         );
     }
 
-    // status === 'success'
-    const { volatility_analysis, risk_exposure, recommended_strategy, matched_products, summary_report } = data;
+    const {
+        volatility_analysis,
+        risk_exposure,
+        recommended_strategy,
+        matched_products,
+        summary_report,
+        recommended_hedge_ratio_pct,
+        action_items,
+    } = data;
 
-    const riskClassMap = { '저위험': 'low', '중위험': 'medium', '고위험': 'high' };
+    const riskClassMap = { 저위험: 'low', 중위험: 'medium', 고위험: 'high' };
     const riskLevel = riskClassMap[volatility_analysis.risk_grade] || 'medium';
-
     const chartLineColor = isDark ? '#f3f4f6' : '#1A1A1A';
     const chartTickColor = isDark ? '#6b7280' : '#999';
 
     return (
         <Wrapper>
-
-            {/* 입력 요약 */}
             <SummaryBar>
                 <SummaryItems>
                     <span>{inputData?.country ?? 'US'}</span>
                     <span>{inputData?.currency ?? 'USD'}</span>
                     <span>{Number(inputData?.trade_amount ?? 100000).toLocaleString()}</span>
                 </SummaryItems>
-                <OutlineButton onClick={() => navigate('/')}>조건 수정</OutlineButton>
+                <OutlineButton onClick={() => navigate('/')}>거래 현황으로</OutlineButton>
             </SummaryBar>
 
-            {/* 환율 추이 차트 */}
+            <DecisionPanel $level={riskLevel}>
+                <DecisionTop>
+                    <div>
+                        <CardLabel>현재 판단</CardLabel>
+                        <DecisionTitle>{volatility_analysis.risk_grade}</DecisionTitle>
+                    </div>
+                    <Badge $level={riskLevel}>{recommended_hedge_ratio_pct ?? 0}% 헤지 검토</Badge>
+                </DecisionTop>
+                <DecisionText>
+                    예상 환율 범위 {volatility_analysis.expected_range.min.toLocaleString()}원~{volatility_analysis.expected_range.max.toLocaleString()}원,
+                    예상 노출액 약 {risk_exposure.amount_krw.toLocaleString()}원입니다.
+                </DecisionText>
+            </DecisionPanel>
+
+            <Card>
+                <CardLabel>오늘 해야 할 일</CardLabel>
+                <ActionList>
+                    {action_items.map((action) => (
+                        <li key={action}>{action}</li>
+                    ))}
+                </ActionList>
+            </Card>
+
             <Card>
                 <CardLabel>최근 환율 추이</CardLabel>
                 <ResponsiveContainer width="100%" height={160}>
                     <LineChart data={mockRateTrend}>
                         <XAxis dataKey="date" hide />
-                        <YAxis
-                            domain={['auto', 'auto']}
-                            width={44}
-                            tick={{ fontSize: 11, fill: chartTickColor }}
-                            axisLine={false}
-                            tickLine={false}
-                        />
+                        <YAxis domain={['auto', 'auto']} width={44} tick={{ fontSize: 11, fill: chartTickColor }} axisLine={false} tickLine={false} />
                         <Tooltip
                             contentStyle={{
                                 background: isDark ? '#1f2028' : '#fff',
@@ -111,54 +129,58 @@ export default function Dashboard() {
                 </ResponsiveContainer>
             </Card>
 
-            {/* 변동성 게이지 */}
-            <Card>
-                <CardLabel>환율 변동성 분석</CardLabel>
-                <VolatilityRow>
+            <CardGrid>
+                <Card>
+                    <CardLabel>환율 변동성</CardLabel>
                     <VolatilityValue>{volatility_analysis.annualized_volatility_pct}%</VolatilityValue>
-                    <Badge $level={riskLevel}>{volatility_analysis.risk_grade}</Badge>
-                </VolatilityRow>
-                <CardSub>
-                    현재 환율 {volatility_analysis.current_rate}원 · 예상 범위 {volatility_analysis.expected_range.min}원 ~ {volatility_analysis.expected_range.max}원
-                </CardSub>
-            </Card>
+                    <CardSub>최근 환율 기준 연환산 표준편차입니다.</CardSub>
+                </Card>
+                <Card>
+                    <CardLabel>예상 리스크 노출액</CardLabel>
+                    <ExposureValue>{risk_exposure.amount_krw.toLocaleString()}원</ExposureValue>
+                    <CardSub>{risk_exposure.description}</CardSub>
+                </Card>
+            </CardGrid>
 
-            {/* 리스크 노출 + 전략 */}
             <Card>
-                <CardLabel>예상 리스크 노출액</CardLabel>
-                <ExposureValue>{risk_exposure.amount_krw.toLocaleString()}원</ExposureValue>
-                <CardSub style={{ marginBottom: 14 }}>{risk_exposure.description}</CardSub>
-                <StrategyBadge>추천 전략: {recommended_strategy.join(', ')}</StrategyBadge>
+                <CardLabel>추천 전략</CardLabel>
+                <StrategyList>
+                    {recommended_strategy.map((strategy) => (
+                        <li key={strategy}>{strategy}</li>
+                    ))}
+                </StrategyList>
             </Card>
 
-            {/* 매칭 상품 카드 */}
-            <SectionTitle>이용 가능한 무역금융 상품</SectionTitle>
-            {matched_products.map((p) => (
-                <ProductCard
-                    key={p.name}
-                    onClick={() => navigate(`/product/${encodeURIComponent(p.name)}`, { state: p })}
-                >
-                    <ProductName>{p.name}</ProductName>
-                    <CardSub>{p.eligible_note}</CardSub>
+            <SectionTitle>신청 가능성 기준 추천 상품</SectionTitle>
+            {matched_products.map((product) => (
+                <ProductCard key={product.name} onClick={() => navigate(`/product/${encodeURIComponent(product.name)}`, { state: product })}>
+                    <ProductTop>
+                        <ProductName>{product.name}</ProductName>
+                        <Likelihood>{product.application_likelihood}</Likelihood>
+                    </ProductTop>
+                    <CardSub>{product.eligible_note}</CardSub>
+                    <ChecklistPreview>
+                        {product.document_checklist.slice(0, 3).map((item) => (
+                            <li key={item}>{item}</li>
+                        ))}
+                    </ChecklistPreview>
                 </ProductCard>
             ))}
 
-            {/* AI 리포트 */}
             <ReportBox>
+                <CardLabel>AI 보강 설명</CardLabel>
                 <p>{summary_report}</p>
             </ReportBox>
-
         </Wrapper>
     );
 }
 
 const Wrapper = styled.div`
-    max-width: 680px;
+    max-width: 760px;
     margin: 0 auto;
     padding: 2rem;
 `;
 
-/* ── 로딩 상태 ── */
 const LoadingBox = styled.div`
     display: flex;
     flex-direction: column;
@@ -186,7 +208,6 @@ const LoadingText = styled.p`
     color: var(--text);
 `;
 
-/* ── 에러 상태 ── */
 const ErrorBox = styled.div`
     display: flex;
     flex-direction: column;
@@ -211,12 +232,11 @@ const ButtonRow = styled.div`
     gap: 8px;
 `;
 
-/* ── 이하 기존 성공 상태 스타일 ── */
 const SummaryBar = styled.div`
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 1.5rem;
+    margin-bottom: 1rem;
     padding: 0.75rem 1rem;
     background: var(--bg-surface);
     border-radius: var(--radius-card);
@@ -243,6 +263,42 @@ const OutlineButton = styled.button`
     }
 `;
 
+const DecisionPanel = styled.section`
+    border: 1px solid var(--border);
+    border-left: 5px solid ${(props) => RISK_COLORS[props.$level].text};
+    border-radius: var(--radius-card);
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+    background: var(--bg);
+`;
+
+const DecisionTop = styled.div`
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    align-items: flex-start;
+`;
+
+const DecisionTitle = styled.h1`
+    font-size: 28px;
+`;
+
+const DecisionText = styled.p`
+    margin-top: 10px;
+    color: var(--text-h);
+    line-height: 1.6;
+`;
+
+const CardGrid = styled.div`
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+
+    @media (max-width: 640px) {
+        grid-template-columns: 1fr;
+    }
+`;
+
 const Card = styled.div`
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
@@ -262,13 +318,6 @@ const CardSub = styled.p`
     line-height: 1.6;
 `;
 
-const VolatilityRow = styled.div`
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    margin-bottom: 10px;
-`;
-
 const VolatilityValue = styled.span`
     font-size: 26px;
     font-weight: 600;
@@ -283,8 +332,8 @@ const RISK_COLORS = {
 
 const Badge = styled.span`
     font-size: 12px;
-    font-weight: 500;
-    padding: 4px 10px;
+    font-weight: 600;
+    padding: 5px 10px;
     border-radius: 999px;
     background: ${(props) => RISK_COLORS[props.$level].bg};
     color: ${(props) => RISK_COLORS[props.$level].text};
@@ -297,14 +346,20 @@ const ExposureValue = styled.p`
     margin-bottom: 4px;
 `;
 
-const StrategyBadge = styled.div`
-    display: inline-block;
-    font-size: 13px;
-    font-weight: 500;
-    padding: 8px 14px;
-    background: var(--accent);
-    color: var(--accent-text);
-    border-radius: var(--radius-button);
+const ActionList = styled.ol`
+    margin: 0;
+    padding-left: 1.2rem;
+    color: var(--text-h);
+    font-size: 14px;
+    line-height: 1.8;
+`;
+
+const StrategyList = styled.ul`
+    margin: 0;
+    padding-left: 1.2rem;
+    color: var(--text-h);
+    font-size: 14px;
+    line-height: 1.8;
 `;
 
 const SectionTitle = styled.p`
@@ -327,11 +382,35 @@ const ProductCard = styled.div`
     }
 `;
 
+const ProductTop = styled.div`
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 4px;
+`;
+
 const ProductName = styled.p`
-    font-weight: 500;
+    font-weight: 600;
     font-size: 14px;
     color: var(--text-h);
-    margin-bottom: 4px;
+`;
+
+const Likelihood = styled.span`
+    flex-shrink: 0;
+    font-size: 12px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    color: var(--success-text);
+    background: var(--success-bg);
+`;
+
+const ChecklistPreview = styled.ul`
+    margin: 8px 0 0;
+    padding-left: 1rem;
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1.5;
 `;
 
 const ReportBox = styled.div`

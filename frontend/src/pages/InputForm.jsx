@@ -18,28 +18,36 @@ const INITIAL_FORM = {
 function validate(formData) {
     const errors = {};
 
-    // 거래금액: 필수, 숫자, 0 초과
     if (formData.trade_amount === '') {
-        errors.trade_amount = '거래금액을 입력해주세요';
+        errors.trade_amount = '거래금액을 입력해주세요.';
     } else if (Number(formData.trade_amount) <= 0) {
-        errors.trade_amount = '거래금액은 0보다 커야 해요';
+        errors.trade_amount = '거래금액은 0보다 커야 합니다.';
     } else if (Number(formData.trade_amount) > 100_000_000_000) {
-        errors.trade_amount = '거래금액이 너무 커요, 다시 확인해주세요';
+        errors.trade_amount = '거래금액이 너무 큽니다. 다시 확인해주세요.';
     }
 
-    // 결제예정일: 필수, 오늘 이후
     if (!formData.settlement_date) {
-        errors.settlement_date = '결제예정일을 선택해주세요';
+        errors.settlement_date = '결제 예정일을 선택해주세요.';
     } else {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
         const selected = new Date(formData.settlement_date);
         if (selected < today) {
-            errors.settlement_date = '결제예정일은 오늘 이후여야 해요';
+            errors.settlement_date = '결제 예정일은 오늘 이후여야 합니다.';
         }
     }
 
     return errors;
+}
+
+function formatKrw(value) {
+    return `${Math.abs(Number(value ?? 0)).toLocaleString()}원`;
+}
+
+function signedKrw(value) {
+    const amount = Number(value ?? 0);
+    if (amount === 0) return '변화 없음';
+    return `${amount > 0 ? '+' : '-'}${formatKrw(amount)}`;
 }
 
 export default function InputForm() {
@@ -72,7 +80,6 @@ export default function InputForm() {
         const nextFormData = { ...formData, [name]: value };
         setFormData(nextFormData);
 
-        // 이미 한 번 건드린 필드는 입력할 때마다 바로 재검증 (실시간 피드백)
         if (touched[name]) {
             setErrors(validate(nextFormData));
         }
@@ -88,13 +95,10 @@ export default function InputForm() {
         e.preventDefault();
         const validationErrors = validate(formData);
         setErrors(validationErrors);
-        setTouched({
-            trade_amount: true,
-            settlement_date: true,
-        });
+        setTouched({ trade_amount: true, settlement_date: true });
 
         if (Object.keys(validationErrors).length > 0) {
-            return; // 에러 있으면 제출 막음
+            return;
         }
 
         setSubmitStatus('loading');
@@ -109,7 +113,7 @@ export default function InputForm() {
 
     return (
         <Wrapper>
-            <Title>내 무역 환리스크 현황</Title>
+            <Title>내 거래 환율 리스크 모니터</Title>
             <MonitorPanel>
                 <PanelHeader>
                     <PanelTitle>관리 중인 거래</PanelTitle>
@@ -129,9 +133,19 @@ export default function InputForm() {
                         <TradeMeta>
                             {trade.currency} {Number(trade.tradeAmount).toLocaleString()} · 결제 {trade.settlementDate}
                         </TradeMeta>
+                        <MetricGrid>
+                            <Metric>
+                                <span>현재 환율</span>
+                                <strong>{Number(trade.currentRate).toLocaleString()}원</strong>
+                            </Metric>
+                            <Metric>
+                                <span>예상금액 변화</span>
+                                <strong className={Number(trade.changeFromPreviousKrw) < 0 ? 'down' : 'up'}>{signedKrw(trade.changeFromPreviousKrw)}</strong>
+                            </Metric>
+                        </MetricGrid>
                         <TradeMessage>{trade.message}</TradeMessage>
                         <ActionList>
-                            {trade.todayActions.slice(0, 2).map((action) => (
+                            {trade.todayActions.slice(0, 3).map((action) => (
                                 <li key={action}>{action}</li>
                             ))}
                         </ActionList>
@@ -182,7 +196,7 @@ export default function InputForm() {
                 </Field>
 
                 <Field>
-                    <Label>결제예정일</Label>
+                    <Label>결제 예정일</Label>
                     <Input
                         type="date"
                         name="settlement_date"
@@ -196,35 +210,17 @@ export default function InputForm() {
 
                 <Field>
                     <Label>목표환율</Label>
-                    <Input
-                        type="number"
-                        name="target_rate"
-                        value={formData.target_rate}
-                        onChange={handleChange}
-                        placeholder="예: 1480"
-                    />
+                    <Input type="number" name="target_rate" value={formData.target_rate} onChange={handleChange} placeholder="예: 1480" />
                 </Field>
 
                 <Field>
                     <Label>주의환율</Label>
-                    <Input
-                        type="number"
-                        name="warning_rate"
-                        value={formData.warning_rate}
-                        onChange={handleChange}
-                        placeholder="예: 수출 1450 / 수입 1510"
-                    />
+                    <Input type="number" name="warning_rate" value={formData.warning_rate} onChange={handleChange} placeholder="예: 수출 1450 / 수입 1510" />
                 </Field>
 
                 <Field>
                     <Label>손실한도</Label>
-                    <Input
-                        type="number"
-                        name="loss_limit_krw"
-                        value={formData.loss_limit_krw}
-                        onChange={handleChange}
-                        placeholder="예: 3000000"
-                    />
+                    <Input type="number" name="loss_limit_krw" value={formData.loss_limit_krw} onChange={handleChange} placeholder="예: 3000000" />
                 </Field>
 
                 {errors.submit && <ErrorText>{errors.submit}</ErrorText>}
@@ -237,7 +233,7 @@ export default function InputForm() {
 }
 
 const Wrapper = styled.div`
-    max-width: 480px;
+    max-width: 520px;
     margin: 0 auto;
     padding: 2rem;
 `;
@@ -315,6 +311,40 @@ const TradeMeta = styled.p`
     margin-top: 4px;
     color: var(--text);
     font-size: 12px;
+`;
+
+const MetricGrid = styled.div`
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 10px;
+`;
+
+const Metric = styled.div`
+    border: 1px solid var(--border);
+    border-radius: var(--radius-button);
+    padding: 8px;
+
+    span {
+        display: block;
+        font-size: 11px;
+        color: var(--text);
+    }
+
+    strong {
+        display: block;
+        margin-top: 2px;
+        color: var(--text-h);
+        font-size: 13px;
+    }
+
+    .down {
+        color: var(--danger-text);
+    }
+
+    .up {
+        color: var(--success-text);
+    }
 `;
 
 const TradeMessage = styled.p`

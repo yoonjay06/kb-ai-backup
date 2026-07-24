@@ -46,12 +46,34 @@ public class LlmReportService {
         log.info("trade risk consult started. tradeType={}, tradeAmount={}", tradeType, tradeAmount);
 
         List<Double> rates = ecosClient.fetchRecentDailyRates(60);
+        double latestRate = rates.get(rates.size() - 1);
         double volatility = volatilityService.calculateAnnualizedVolatility(rates);
         VolatilityService.RiskGrade riskGrade = volatilityService.determineRiskGrade(volatility);
         List<String> strategies = strategyMatcher.matchHedgeStrategy(riskGrade, tradeAmount);
         List<TradeFinanceProduct> products = strategyMatcher.matchProducts(tradeType);
+        double roundedVolatility = round(volatility);
+        double monthlyMovePct = volatility / Math.sqrt(12.0);
+        double rangeOffset = latestRate * monthlyMovePct / 100.0;
+        double expectedRangeMin = round(latestRate - rangeOffset);
+        double expectedRangeMax = round(latestRate + rangeOffset);
+        long estimatedExposureKrw = Math.round(tradeAmount * rangeOffset);
+        int hedgeRatioPct = recommendedHedgeRatio(riskGrade, tradeAmount);
+        List<String> actionItems = buildActionItems(tradeType, riskGrade, hedgeRatioPct);
 
-        String fallbackReport = buildFallbackReport(tradeType, tradeAmount, rates, volatility, riskGrade, strategies, products);
+        String fallbackReport = buildFallbackReport(
+                tradeType,
+                tradeAmount,
+                rates,
+                volatility,
+                riskGrade,
+                strategies,
+                products,
+                expectedRangeMin,
+                expectedRangeMax,
+                estimatedExposureKrw,
+                hedgeRatioPct,
+                actionItems
+        );
         String prompt = promptBuilder.buildRecommendationPrompt(
                 tradeType,
                 tradeAmount,
@@ -66,12 +88,11 @@ public class LlmReportService {
         List<ProductRecommendationResponse> productResponses = products.stream()
                 .map(ProductRecommendationResponse::from)
                 .toList();
-        double roundedVolatility = Math.round(volatility * 100) / 100.0;
 
         ConsultHistory history = consultHistoryRepository.save(new ConsultHistory(
                 tradeType,
                 tradeAmount,
-                rates.get(rates.size() - 1),
+                latestRate,
                 roundedVolatility,
                 riskGrade.getLabel(),
                 String.join(", ", strategies),
@@ -93,15 +114,60 @@ public class LlmReportService {
                 history.getId(),
                 tradeType,
                 tradeAmount,
-                rates.get(rates.size() - 1),
+                latestRate,
                 roundedVolatility,
                 riskGrade.getLabel(),
+                expectedRangeMin,
+                expectedRangeMax,
+                estimatedExposureKrw,
+                hedgeRatioPct,
+                actionItems,
                 strategies,
                 productResponses,
                 llmResult.fallback(),
                 llmResult.toolCalls(),
                 llmResult.text()
         );
+    }
+
+    private int recommendedHedgeRatio(VolatilityService.RiskGrade riskGrade, long tradeAmount) {
+        if (riskGrade == VolatilityService.RiskGrade.HIGH) {
+            return 80;
+        }
+        if (riskGrade == VolatilityService.RiskGrade.MEDIUM && tradeAmount > 100_000_000) {
+            return 60;
+        }
+        if (riskGrade == VolatilityService.RiskGrade.MEDIUM) {
+            return 40;
+        }
+        return 20;
+    }
+
+    private List<String> buildActionItems(String tradeType, VolatilityService.RiskGrade riskGrade, int hedgeRatioPct) {
+        if (riskGrade == VolatilityService.RiskGrade.HIGH) {
+            return List.of(
+                    "선물환 견적을 확인하고 " + hedgeRatioPct + "% 수준의 헤지안을 비교하세요.",
+                    "환변동보험 가입 가능 여부를 확인하세요.",
+                    requiredContractDocument(tradeType) + " 보유 여부를 확인하세요.",
+                    "목표환율과 손실한도를 등록해 일일 모니터링을 유지하세요."
+            );
+        }
+        if (riskGrade == VolatilityService.RiskGrade.MEDIUM) {
+            return List.of(
+                    "결제 예정일 기준 선물환 만기일을 확인하세요.",
+                    "목표환율 아래로 내려갈 때 받을 알림 기준을 설정하세요.",
+                    requiredContractDocument(tradeType) + "와 인보이스를 준비하세요."
+            );
+        }
+        return List.of(
+                "현재 환율과 목표환율 차이를 확인하세요.",
+                "거래를 등록해 매일 예상 손익 변화를 추적하세요.",
+                requiredContractDocument(tradeType) + "를 미리 준비하세요."
+        );
+    }
+
+    private String requiredContractDocument(String tradeType) {
+        return "export".equals(tradeType) ? "수출계약서 또는 수출신용장" : "수입계약서";
     }
 
     private String buildFallbackReport(
@@ -111,23 +177,31 @@ public class LlmReportService {
             double volatility,
             VolatilityService.RiskGrade riskGrade,
             List<String> strategies,
-            List<TradeFinanceProduct> products
+            List<TradeFinanceProduct> products,
+            double expectedRangeMin,
+            double expectedRangeMax,
+            long estimatedExposureKrw,
+            int hedgeRatioPct,
+            List<String> actionItems
     ) {
         return """
                 1. 핵심 요약
-                %s 거래 %d 기준, 최신 USD/KRW 환율은 %.2f이며 위험 등급은 %s입니다.
+                %s 거래 %,d 기준 최신 USD/KRW 환율은 %.2f원이며 위험 등급은 %s입니다.
 
                 2. 환율 리스크 판단
-                최근 %d개 환율 데이터 기준 연환산 변동성은 %.2f%%입니다.
+                최근 %d개 환율 데이터 기준 연환산 변동성은 %.2f%%입니다. 1개월 예상 환율 범위는 %.2f원~%.2f원이며, 예상 환리스크 노출액은 약 %,d원입니다.
 
-                3. 추천 헤지 전략
+                3. 실행 제안
+                권장 헤지 비율은 약 %d%%입니다. 추천 전략은 %s입니다.
+
+                4. 오늘 할 일
                 %s
 
-                4. 추천 무역금융상품
+                5. 추천 상품
                 %s
 
-                5. 유의사항
-                본 결과는 현재 수집된 환율 데이터와 기본 매칭 규칙에 따른 참고용 결과입니다.
+                6. 유의사항
+                본 결과는 현재 수집된 환율 데이터와 기본 매칭 규칙에 따른 참고용 결과입니다. 실제 신청 전에는 계약 조건과 은행 심사를 확인해야 합니다.
                 """.formatted(
                 tradeType,
                 tradeAmount,
@@ -135,8 +209,17 @@ public class LlmReportService {
                 riskGrade.getLabel(),
                 rates.size(),
                 volatility,
+                expectedRangeMin,
+                expectedRangeMax,
+                estimatedExposureKrw,
+                hedgeRatioPct,
                 strategies,
+                actionItems,
                 products.stream().map(TradeFinanceProduct::getName).toList()
         );
+    }
+
+    private double round(double value) {
+        return Math.round(value * 100.0) / 100.0;
     }
 }

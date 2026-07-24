@@ -39,7 +39,12 @@ class TradeRiskConsultControllerTest {
                         1480.9,
                         8.9,
                         "중위험",
-                        List.of("선물환 계약 검토"),
+                        1442.83,
+                        1518.97,
+                        3807000L,
+                        40,
+                        List.of("선물환 만기일 확인"),
+                        List.of("선물환 견적 확인"),
                         List.of(),
                         false,
                         List.of("simulate_hedge_scenarios"),
@@ -59,6 +64,9 @@ class TradeRiskConsultControllerTest {
                 .andExpect(jsonPath("$.tradeType").value("export"))
                 .andExpect(jsonPath("$.tradeAmount").value(100000))
                 .andExpect(jsonPath("$.riskGrade").value("중위험"))
+                .andExpect(jsonPath("$.estimatedExposureKrw").value(3807000))
+                .andExpect(jsonPath("$.recommendedHedgeRatioPct").value(40))
+                .andExpect(jsonPath("$.actionItems[0]").value("선물환 만기일 확인"))
                 .andExpect(jsonPath("$.llmFallback").value(false))
                 .andExpect(jsonPath("$.llmToolCalls[0]").value("simulate_hedge_scenarios"))
                 .andExpect(jsonPath("$.report").value("상담 리포트"));

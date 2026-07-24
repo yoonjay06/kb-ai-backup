@@ -79,19 +79,25 @@ class ManagedTradeControllerTest {
                         100000L,
                         settlementDate,
                         1480.9,
+                        1478.0,
                         148090000,
+                        147800000,
+                        290000L,
+                        0.06,
                         "stable",
                         "안정",
                         "현재는 설정한 기준 안에서 관리되고 있습니다.",
                         0L,
-                        List.of("현재 환율을 모니터링하세요.")
+                        List.of("현재 환율과 목표환율 차이를 확인하세요.")
                 )));
 
         mockMvc.perform(get("/api/trades/statuses"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].tradeId").value(1))
                 .andExpect(jsonPath("$[0].status").value("stable"))
-                .andExpect(jsonPath("$[0].todayActions[0]").value("현재 환율을 모니터링하세요."));
+                .andExpect(jsonPath("$[0].statusLabel").value("안정"))
+                .andExpect(jsonPath("$[0].changeFromPreviousKrw").value(290000))
+                .andExpect(jsonPath("$[0].todayActions[0]").value("현재 환율과 목표환율 차이를 확인하세요."));
 
         verify(managedTradeService).findRecentStatuses();
     }

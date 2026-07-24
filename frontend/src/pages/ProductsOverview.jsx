@@ -9,16 +9,16 @@ export default function ProductsOverview() {
 
     return (
         <Wrapper>
-            <Title>무역금융 상품안내</Title>
-            <Sub>Tradeon에서 안내하는 무역금융 상품이에요. 실제 이용 가능 여부는 거래 조건에 따라 달라져요.</Sub>
+            <Title>무역금융 상품 안내</Title>
+            <Sub>거래 조건과 준비 서류 기준으로 신청 가능성을 먼저 확인하세요.</Sub>
 
-            {matched_products.map((p) => (
-                <ProductCard
-                    key={p.name}
-                    onClick={() => navigate(`/product/${encodeURIComponent(p.name)}`, { state: p })}
-                >
-                    <ProductName>{p.name}</ProductName>
-                    <ProductNote>{p.eligible_note}</ProductNote>
+            {matched_products.map((product) => (
+                <ProductCard key={product.name} onClick={() => navigate(`/product/${encodeURIComponent(product.name)}`, { state: product })}>
+                    <ProductTop>
+                        <ProductName>{product.name}</ProductName>
+                        <Likelihood>{product.application_likelihood}</Likelihood>
+                    </ProductTop>
+                    <ProductNote>{product.eligible_note}</ProductNote>
                 </ProductCard>
             ))}
         </Wrapper>
@@ -56,14 +56,29 @@ const ProductCard = styled.div`
     }
 `;
 
+const ProductTop = styled.div`
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 4px;
+`;
+
 const ProductName = styled.p`
-    font-weight: 500;
+    font-weight: 600;
     font-size: 14px;
     color: var(--text-h);
-    margin-bottom: 4px;
 `;
 
 const ProductNote = styled.p`
     font-size: 13px;
     color: var(--text);
+`;
+
+const Likelihood = styled.span`
+    flex-shrink: 0;
+    font-size: 12px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    color: var(--success-text);
+    background: var(--success-bg);
 `;

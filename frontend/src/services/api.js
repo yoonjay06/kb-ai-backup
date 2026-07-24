@@ -14,7 +14,7 @@ export async function fetchTradeRiskConsult(formData) {
 
     if (!response.ok) {
         const errorBody = await response.json().catch(() => null);
-        throw new Error(errorBody?.message ?? '요청 실패');
+        throw new Error(errorBody?.message ?? '요청에 실패했습니다.');
     }
 
     const result = await response.json();
@@ -41,7 +41,7 @@ export async function createManagedTrade(formData) {
 
     if (!response.ok) {
         const errorBody = await response.json().catch(() => null);
-        throw new Error(errorBody?.message ?? '거래 등록 실패');
+        throw new Error(errorBody?.message ?? '거래 등록에 실패했습니다.');
     }
 
     return response.json();
@@ -51,7 +51,7 @@ export async function fetchManagedTradeStatuses() {
     const response = await fetch(`${API_BASE_URL}/api/trades/statuses`);
     if (!response.ok) {
         const errorBody = await response.json().catch(() => null);
-        throw new Error(errorBody?.message ?? '거래 현황 조회 실패');
+        throw new Error(errorBody?.message ?? '거래 현황 조회에 실패했습니다.');
     }
     return response.json();
 }
@@ -66,7 +66,7 @@ function toOptionalNumber(value) {
 function mapTradeRiskResponse(result) {
     const monthlyMovePct = result.annualizedVolatilityPct / Math.sqrt(12);
     const rangeOffset = result.latestRate * (monthlyMovePct / 100);
-    const exposureAmount = Math.round(result.tradeAmount * rangeOffset);
+    const fallbackExposure = Math.round(result.tradeAmount * rangeOffset);
 
     return {
         volatility_analysis: {
@@ -74,14 +74,16 @@ function mapTradeRiskResponse(result) {
             risk_grade: result.riskGrade,
             current_rate: result.latestRate,
             expected_range: {
-                min: Math.round((result.latestRate - rangeOffset) * 100) / 100,
-                max: Math.round((result.latestRate + rangeOffset) * 100) / 100,
+                min: result.expectedRangeMin ?? Math.round((result.latestRate - rangeOffset) * 100) / 100,
+                max: result.expectedRangeMax ?? Math.round((result.latestRate + rangeOffset) * 100) / 100,
             },
         },
         risk_exposure: {
-            amount_krw: exposureAmount,
-            description: `현재 변동성 기준 약 ${exposureAmount.toLocaleString()}원 수준의 환율 리스크 노출이 예상됩니다.`,
+            amount_krw: result.estimatedExposureKrw ?? fallbackExposure,
+            description: `현재 변동성 기준 약 ${(result.estimatedExposureKrw ?? fallbackExposure).toLocaleString()}원 수준의 환율 리스크 노출이 예상됩니다.`,
         },
+        recommended_hedge_ratio_pct: result.recommendedHedgeRatioPct,
+        action_items: result.actionItems ?? [],
         recommended_strategy: result.recommendedStrategies,
         matched_products: result.recommendedProducts.map((product) => ({
             id: product.id,
@@ -89,6 +91,8 @@ function mapTradeRiskResponse(result) {
             trade_type: product.tradeType,
             eligible_note: product.eligibilityNote,
             description: product.description,
+            application_likelihood: product.applicationLikelihood,
+            document_checklist: product.documentChecklist ?? [],
         })),
         summary_report: result.report,
         raw: result,
