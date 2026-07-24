@@ -49,6 +49,33 @@ const CURRENCY_META = {
     },
 };
 
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function getTodayDateString() {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
+function formatDateInput(value) {
+    const digits = value.replace(/\D/g, '').slice(0, 8);
+
+    if (digits.length <= 4) return digits;
+    if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+    return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
+}
+
+function isValidDateString(value) {
+    if (!DATE_PATTERN.test(value)) return false;
+
+    const [year, month, day] = value.split('-').map(Number);
+    if (year < 1000 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+
+    const lastDay = new Date(year, month, 0).getDate();
+    return day <= lastDay;
+}
 function validate(formData) {
     const errors = {};
 
@@ -61,14 +88,11 @@ function validate(formData) {
     }
 
     if (!formData.settlement_date) {
-        errors.settlement_date = '결제 예정일을 선택해주세요.';
-    } else {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const selected = new Date(formData.settlement_date);
-        if (selected < today) {
-            errors.settlement_date = '결제 예정일은 오늘 이후여야 합니다.';
-        }
+        errors.settlement_date = '결제 예정일을 입력해주세요.';
+    } else if (!isValidDateString(formData.settlement_date)) {
+        errors.settlement_date = '결제 예정일은 YYYY-MM-DD 형식의 실제 날짜여야 합니다.';
+    } else if (formData.settlement_date < getTodayDateString()) {
+        errors.settlement_date = '결제 예정일은 오늘 이후여야 합니다.';
     }
 
     return errors;
@@ -113,7 +137,17 @@ export default function InputForm() {
 
     const handleChange = (e) => {
         const { name, value, type, checked } = e.target;
-        const nextFormData = { ...formData, [name]: type === 'checkbox' ? checked : value };
+        let nextValue = type === 'checkbox' ? checked : value;
+
+        if (name === 'settlement_date') {
+            nextValue = formatDateInput(value);
+
+            if (nextValue.length === 10 && !isValidDateString(nextValue)) {
+                return;
+            }
+        }
+
+        const nextFormData = { ...formData, [name]: nextValue };
 
         if (name === 'currency') {
             nextFormData.country = CURRENCY_META[value]?.country ?? formData.country;
@@ -243,13 +277,17 @@ export default function InputForm() {
                 <Field>
                     <Label>결제 예정일</Label>
                     <Input
-                        type="date"
+                        type="text"
                         name="settlement_date"
                         value={formData.settlement_date}
                         onChange={handleChange}
                         onBlur={handleBlur}
+                        placeholder="YYYY-MM-DD"
+                        inputMode="numeric"
+                        maxLength={10}
                         $hasError={!!errors.settlement_date}
                     />
+                    <FieldHint>연도 4자리, 월 2자리, 일 2자리로 입력합니다. 일자는 31까지만 입력할 수 있습니다.</FieldHint>
                     {errors.settlement_date && <ErrorText>{errors.settlement_date}</ErrorText>}
                 </Field>
 
