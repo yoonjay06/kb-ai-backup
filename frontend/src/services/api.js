@@ -73,6 +73,7 @@ function mapTradeRiskResponse(result) {
     const monthlyMovePct = result.annualizedVolatilityPct / Math.sqrt(12);
     const rangeOffset = result.latestRate * (monthlyMovePct / 100);
     const fallbackExposure = Math.round(result.tradeAmount * rangeOffset);
+    const trendRates = (result.recentRates ?? []).slice(-30);
 
     return {
         volatility_analysis: {
@@ -85,7 +86,7 @@ function mapTradeRiskResponse(result) {
                 max: result.expectedRangeMax ?? Math.round((result.latestRate + rangeOffset) * 100) / 100,
             },
         },
-        rate_trend: (result.recentRates ?? []).map((rate, index, rates) => ({
+        rate_trend: trendRates.map((rate, index, rates) => ({
             date: (rates.length - index) + '일전',
             rate,
         })),

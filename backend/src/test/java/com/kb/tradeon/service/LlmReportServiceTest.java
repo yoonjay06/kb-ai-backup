@@ -111,7 +111,7 @@ class LlmReportServiceTest {
 
         assertThat(response.currency()).isEqualTo("JPY");
         assertThat(response.latestRate()).isLessThan(20.0);
-        assertThat(response.recentRates()).hasSize(60);
+        assertThat(response.recentRates()).hasSize(30);
         assertThat(response.recentRates()).allMatch(rate -> rate < 20.0);
         assertThat(response.report()).contains("JPY/KRW");
     }
