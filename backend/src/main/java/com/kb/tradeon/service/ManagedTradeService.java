@@ -52,6 +52,19 @@ public class ManagedTradeService {
                 .orElseThrow(() -> new EntityNotFoundException("관리 거래를 찾을 수 없습니다. id=" + id));
 
         double currentRate = latestRate();
+        return buildStatus(trade, currentRate);
+    }
+
+    public List<ManagedTradeStatusResponse> findRecentStatuses() {
+        double currentRate = latestRate();
+        return managedTradeRepository.findTop20ByOrderByCreatedAtDesc()
+                .stream()
+                .sorted(Comparator.comparing(ManagedTrade::getSettlementDate))
+                .map(trade -> buildStatus(trade, currentRate))
+                .toList();
+    }
+
+    private ManagedTradeStatusResponse buildStatus(ManagedTrade trade, double currentRate) {
         long expectedKrwAmount = Math.round(trade.getTradeAmount() * currentRate);
         long estimatedLoss = estimateLoss(trade, currentRate);
         String status = determineStatus(trade, currentRate, estimatedLoss);
@@ -72,14 +85,6 @@ public class ManagedTradeService {
                 estimatedLoss,
                 actions
         );
-    }
-
-    public List<ManagedTradeStatusResponse> findRecentStatuses() {
-        return managedTradeRepository.findTop20ByOrderByCreatedAtDesc()
-                .stream()
-                .sorted(Comparator.comparing(ManagedTrade::getSettlementDate))
-                .map(trade -> getStatus(trade.getId()))
-                .toList();
     }
 
     private double latestRate() {
