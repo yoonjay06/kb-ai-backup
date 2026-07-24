@@ -39,21 +39,19 @@ public class EcosClient {
         this.usdItemCode = usdItemCode;
     }
 
-    /**
-     * 최근 N일간의 원/달러 일별 환율 데이터를 조회한다.
-     * 반환값: 오래된 날짜 -> 최신 날짜 순으로 정렬된 환율 리스트
-     *
-     * 실제 검증된 통계표코드: 731Y001 (3.1.1.1. 주요국 통화의 대원화환율, 일별)
-     * 실제 검증된 USD 항목코드: 0000001 (원/미국달러(매매기준율))
-     */
     public List<Double> fetchRecentDailyRates(int days) {
         LocalDate endDate = LocalDate.now();
-        LocalDate startDate = endDate.minusDays((long) (days * 1.6) + 10); // 주말/공휴일 감안해 여유있게 조회
+        LocalDate startDate = endDate.minusDays((long) (days * 1.6) + 10);
 
         List<ExchangeRateCache> cachedRates = findCachedRates(startDate, endDate);
         if (hasEnoughRecentCache(cachedRates, days, endDate)) {
             log.info("exchange rate cache hit. days={}, cachedRates={}", days, cachedRates.size());
             return toRecentRates(cachedRates, days);
+        }
+
+        if (apiKey == null || apiKey.isBlank()) {
+            log.warn("ECOS API key is blank and cache is insufficient. using demo exchange rates. days={}", days);
+            return demoRates(days);
         }
 
         log.info("exchange rate cache miss. days={}, cachedRates={}, startDate={}, endDate={}", days, cachedRates.size(), startDate, endDate);
@@ -76,7 +74,8 @@ public class EcosClient {
                 log.warn("ECOS API call failed. falling back to existing cache. days={}, cachedRates={}", days, cachedRates.size(), e);
                 return toRecentRates(cachedRates, days);
             }
-            throw e;
+            log.warn("ECOS API call failed and cache is insufficient. using demo exchange rates. days={}", days, e);
+            return demoRates(days);
         }
 
         List<ExchangeRateCache> fetchedRates = parseRates(response);
@@ -95,7 +94,7 @@ public class EcosClient {
 
         Object rowObj = statisticSearch.get("row");
         if (!(rowObj instanceof List)) {
-            throw new IllegalStateException("ECOS 응답에 조회된 데이터가 없습니다: " + response);
+            throw new IllegalStateException("ECOS 응답에 조회 데이터가 없습니다: " + response);
         }
         List<Map<String, String>> items = (List<Map<String, String>>) rowObj;
 
@@ -156,5 +155,11 @@ public class EcosClient {
         exchangeRateCacheRepository.saveAll(newRates);
         log.info("exchange rate cache saved. fetchedRates={}, newRates={}", fetchedRates.size(), newRates.size());
     }
-    
+
+    private List<Double> demoRates(int days) {
+        return java.util.stream.IntStream.range(0, days)
+                .mapToDouble(i -> 1470.0 + Math.sin(i / 4.0) * 12.0 + (i % 7) * 0.7)
+                .boxed()
+                .toList();
+    }
 }
