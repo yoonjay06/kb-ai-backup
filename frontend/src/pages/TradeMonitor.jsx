@@ -99,9 +99,9 @@ export default function TradeMonitor() {
 
 const STATUS_COLORS = { stable: { bg: 'var(--success-bg)', text: 'var(--success-text)' }, caution: { bg: 'var(--warning-bg)', text: 'var(--warning-text)' }, risk: { bg: 'var(--danger-bg)', text: 'var(--danger-text)' } };
 
-const Wrapper = styled.div`max-width: 760px; margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 2rem) 3rem;`;
+const Wrapper = styled.div`max-width: var(--page-max-width); margin: 0 auto; padding: var(--page-padding);`;
 const HeaderRow = styled.div`display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; margin-bottom: 1.2rem; @media (max-width: 560px) { flex-direction: column; }`;
-const Title = styled.h1`font-size: clamp(22px, 6vw, 30px); line-height: 1.2; color: var(--text-h);`;
+const Title = styled.h1`font-size: clamp(26px, 5vw, 32px); line-height: 1.2; color: var(--text-h);`;
 const SubTitle = styled.p`margin-top: 6px; color: var(--text); font-size: 13px;`;
 const ButtonGroup = styled.div`display: flex; gap: 8px; flex-shrink: 0;`;
 const OutlineButton = styled.button`border: 1px solid var(--border); border-radius: var(--radius-button); background: var(--bg); color: var(--text-h); padding: 8px 11px; cursor: pointer;`;

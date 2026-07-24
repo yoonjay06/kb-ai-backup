@@ -26,14 +26,15 @@ export default function ProductsOverview() {
 }
 
 const Wrapper = styled.div`
-    max-width: 760px;
+    max-width: var(--page-max-width);
     margin: 0 auto;
-    padding: 2rem clamp(1rem, 4vw, 2rem) 3rem;
+    padding: var(--page-padding);
     text-align: left;
 `;
 
 const Title = styled.h1`
-    font-size: 22px;
+    font-size: clamp(26px, 5vw, 32px);
+    line-height: 1.2;
     margin-bottom: 8px;
 `;
 

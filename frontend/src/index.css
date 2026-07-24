@@ -25,11 +25,15 @@
   --radius-card: 16px;
   --radius-button: 12px;
 
+  --page-max-width: 760px;
+  --page-padding-x: clamp(1rem, 4vw, 2rem);
+  --page-padding: 2rem var(--page-padding-x) 3rem;
+
   --sans: 'Pretendard', system-ui, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, Consolas, monospace;
 
   font: 15px/150% var(--sans);
-  letter-spacing: -0.1px;
+  letter-spacing: 0;
   color-scheme: light;
   color: var(--text);
   background: var(--bg);
@@ -41,6 +45,10 @@
 
 * {
   box-sizing: border-box;
+}
+
+html {
+  overflow-y: scroll;
 }
 
 body {

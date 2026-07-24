@@ -282,16 +282,16 @@ export default function InputForm() {
 }
 
 const Wrapper = styled.div`
-    max-width: 760px;
+    max-width: var(--page-max-width);
     margin: 0 auto;
-    padding: 2rem clamp(1rem, 4vw, 2rem) 3rem;
+    padding: var(--page-padding);
 `;
 
 const PageTitle = styled.h1`
-    font-size: clamp(26px, 7vw, 34px);
+    font-size: clamp(26px, 5vw, 32px);
     line-height: 1.2;
     color: var(--text-h);
-    margin-bottom: 1.5rem;
+    margin-bottom: 1.25rem;
 `;
 
 const Title = styled.h2`

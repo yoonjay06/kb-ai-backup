@@ -62,9 +62,9 @@ export default function ProductDetail() {
 }
 
 const Wrapper = styled.div`
-    max-width: 760px;
+    max-width: var(--page-max-width);
     margin: 0 auto;
-    padding: 2rem clamp(1rem, 4vw, 2rem) 3rem;
+    padding: var(--page-padding);
     text-align: left;
 `;
 
@@ -83,7 +83,7 @@ const BackButton = styled.button`
 `;
 
 const ProductName = styled.h2`
-    font-size: 20px;
+    font-size: clamp(24px, 4vw, 28px);
     margin-bottom: 8px;
 `;
 

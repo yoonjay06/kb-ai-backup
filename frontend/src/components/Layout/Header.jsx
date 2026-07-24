@@ -36,9 +36,9 @@ const Wrapper = styled.header`
 `;
 
 const Inner = styled.div`
-    max-width: 760px;
+    max-width: var(--page-max-width);
     margin: 0 auto;
-    padding: 0.9rem clamp(1rem, 4vw, 2rem);
+    padding: 0.9rem var(--page-padding-x);
     display: flex;
     align-items: center;
     justify-content: space-between;

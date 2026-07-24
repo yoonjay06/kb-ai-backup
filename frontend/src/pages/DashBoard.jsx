@@ -211,9 +211,9 @@ export default function Dashboard() {
 }
 
 const Wrapper = styled.div`
-    max-width: 760px;
+    max-width: var(--page-max-width);
     margin: 0 auto;
-    padding: 2rem clamp(1rem, 4vw, 2rem) 3rem;
+    padding: var(--page-padding);
 `;
 
 const LoadingBox = styled.div`
@@ -315,7 +315,8 @@ const DecisionTop = styled.div`
 `;
 
 const DecisionTitle = styled.h1`
-    font-size: 28px;
+    font-size: clamp(26px, 5vw, 32px);
+    line-height: 1.2;
 `;
 
 const DecisionText = styled.p`
