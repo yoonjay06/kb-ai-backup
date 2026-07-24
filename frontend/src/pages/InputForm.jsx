@@ -1,7 +1,8 @@
 // src/pages/InputForm.jsx
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
+import { createManagedTrade, fetchManagedTradeStatuses } from '../services/api';
 
 const INITIAL_FORM = {
     country: 'US',
@@ -9,6 +10,9 @@ const INITIAL_FORM = {
     trade_amount: '',
     settlement_date: '',
     trade_type: 'export',
+    target_rate: '',
+    warning_rate: '',
+    loss_limit_krw: '',
 };
 
 function validate(formData) {
@@ -43,6 +47,25 @@ export default function InputForm() {
     const [formData, setFormData] = useState(INITIAL_FORM);
     const [errors, setErrors] = useState({});
     const [touched, setTouched] = useState({});
+    const [trades, setTrades] = useState([]);
+    const [tradeStatus, setTradeStatus] = useState('idle');
+    const [submitStatus, setSubmitStatus] = useState('idle');
+
+    const loadTrades = () => {
+        setTradeStatus('loading');
+        fetchManagedTradeStatuses()
+            .then((result) => {
+                setTrades(result);
+                setTradeStatus('success');
+            })
+            .catch(() => {
+                setTradeStatus('error');
+            });
+    };
+
+    useEffect(() => {
+        loadTrades();
+    }, []);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -61,7 +84,7 @@ export default function InputForm() {
         setErrors(validate(formData));
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
         const validationErrors = validate(formData);
         setErrors(validationErrors);
@@ -74,12 +97,49 @@ export default function InputForm() {
             return; // 에러 있으면 제출 막음
         }
 
-        navigate('/dashboard', { state: formData });
+        setSubmitStatus('loading');
+        try {
+            await createManagedTrade(formData);
+            navigate('/dashboard', { state: formData });
+        } catch (err) {
+            setErrors((prev) => ({ ...prev, submit: err.message }));
+            setSubmitStatus('error');
+        }
     };
 
     return (
         <Wrapper>
-            <Title>수출입 거래 정보 입력</Title>
+            <Title>내 무역 환리스크 현황</Title>
+            <MonitorPanel>
+                <PanelHeader>
+                    <PanelTitle>관리 중인 거래</PanelTitle>
+                    <RefreshButton type="button" onClick={loadTrades}>새로고침</RefreshButton>
+                </PanelHeader>
+                {tradeStatus === 'loading' && <MutedText>거래 현황을 불러오는 중입니다.</MutedText>}
+                {tradeStatus === 'error' && <MutedText>거래 현황을 불러오지 못했습니다.</MutedText>}
+                {tradeStatus === 'success' && trades.length === 0 && (
+                    <MutedText>아직 등록된 거래가 없습니다. 아래에서 첫 거래를 등록하세요.</MutedText>
+                )}
+                {trades.slice(0, 3).map((trade) => (
+                    <TradeCard key={trade.tradeId} $status={trade.status}>
+                        <TradeTop>
+                            <strong>{trade.country} {trade.tradeType === 'export' ? '수출' : '수입'}</strong>
+                            <StatusBadge $status={trade.status}>{trade.statusLabel}</StatusBadge>
+                        </TradeTop>
+                        <TradeMeta>
+                            {trade.currency} {Number(trade.tradeAmount).toLocaleString()} · 결제 {trade.settlementDate}
+                        </TradeMeta>
+                        <TradeMessage>{trade.message}</TradeMessage>
+                        <ActionList>
+                            {trade.todayActions.slice(0, 2).map((action) => (
+                                <li key={action}>{action}</li>
+                            ))}
+                        </ActionList>
+                    </TradeCard>
+                ))}
+            </MonitorPanel>
+
+            <Title>수출입 거래 등록</Title>
             <form onSubmit={handleSubmit} noValidate>
                 <Field>
                     <Label>거래유형</Label>
@@ -134,7 +194,43 @@ export default function InputForm() {
                     {errors.settlement_date && <ErrorText>{errors.settlement_date}</ErrorText>}
                 </Field>
 
-                <SubmitButton type="submit">리스크 분석하기</SubmitButton>
+                <Field>
+                    <Label>목표환율</Label>
+                    <Input
+                        type="number"
+                        name="target_rate"
+                        value={formData.target_rate}
+                        onChange={handleChange}
+                        placeholder="예: 1480"
+                    />
+                </Field>
+
+                <Field>
+                    <Label>주의환율</Label>
+                    <Input
+                        type="number"
+                        name="warning_rate"
+                        value={formData.warning_rate}
+                        onChange={handleChange}
+                        placeholder="예: 수출 1450 / 수입 1510"
+                    />
+                </Field>
+
+                <Field>
+                    <Label>손실한도</Label>
+                    <Input
+                        type="number"
+                        name="loss_limit_krw"
+                        value={formData.loss_limit_krw}
+                        onChange={handleChange}
+                        placeholder="예: 3000000"
+                    />
+                </Field>
+
+                {errors.submit && <ErrorText>{errors.submit}</ErrorText>}
+                <SubmitButton type="submit" disabled={submitStatus === 'loading'}>
+                    {submitStatus === 'loading' ? '거래 등록 및 분석 중...' : '거래 등록하고 분석하기'}
+                </SubmitButton>
             </form>
         </Wrapper>
     );
@@ -149,6 +245,90 @@ const Wrapper = styled.div`
 const Title = styled.h1`
     font-size: 22px;
     margin-bottom: 1.5rem;
+`;
+
+const MonitorPanel = styled.section`
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    padding: 1rem;
+    margin-bottom: 2rem;
+    background: var(--bg-surface);
+`;
+
+const PanelHeader = styled.div`
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+`;
+
+const PanelTitle = styled.h2`
+    font-size: 15px;
+`;
+
+const RefreshButton = styled.button`
+    border: 1px solid var(--border);
+    border-radius: var(--radius-button);
+    background: var(--bg);
+    color: var(--text-h);
+    padding: 6px 10px;
+    cursor: pointer;
+`;
+
+const MutedText = styled.p`
+    font-size: 13px;
+    color: var(--text);
+`;
+
+const STATUS_COLORS = {
+    stable: { bg: 'var(--success-bg)', text: 'var(--success-text)' },
+    caution: { bg: 'var(--warning-bg)', text: 'var(--warning-text)' },
+    risk: { bg: 'var(--danger-bg)', text: 'var(--danger-text)' },
+};
+
+const TradeCard = styled.article`
+    border: 1px solid var(--border);
+    border-left: 4px solid ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--border)'};
+    border-radius: var(--radius-card);
+    padding: 0.9rem;
+    margin-top: 0.75rem;
+    background: var(--bg);
+`;
+
+const TradeTop = styled.div`
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    color: var(--text-h);
+    font-size: 14px;
+`;
+
+const StatusBadge = styled.span`
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: ${(props) => STATUS_COLORS[props.$status]?.bg ?? 'var(--bg-surface)'};
+    color: ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--text)'};
+`;
+
+const TradeMeta = styled.p`
+    margin-top: 4px;
+    color: var(--text);
+    font-size: 12px;
+`;
+
+const TradeMessage = styled.p`
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--text-h);
+`;
+
+const ActionList = styled.ul`
+    margin: 8px 0 0;
+    padding-left: 1.1rem;
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1.5;
 `;
 
 const Field = styled.div`

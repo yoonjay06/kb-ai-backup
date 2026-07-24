@@ -21,6 +21,48 @@ export async function fetchTradeRiskConsult(formData) {
     return mapTradeRiskResponse(result);
 }
 
+export async function createManagedTrade(formData) {
+    const payload = {
+        tradeType: formData.tradeType ?? formData.trade_type,
+        country: formData.country,
+        currency: formData.currency,
+        tradeAmount: Number(formData.tradeAmount ?? formData.trade_amount),
+        settlementDate: formData.settlementDate ?? formData.settlement_date,
+        targetRate: toOptionalNumber(formData.targetRate ?? formData.target_rate),
+        warningRate: toOptionalNumber(formData.warningRate ?? formData.warning_rate),
+        lossLimitKrw: toOptionalNumber(formData.lossLimitKrw ?? formData.loss_limit_krw),
+    };
+
+    const response = await fetch(`${API_BASE_URL}/api/trades`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+        const errorBody = await response.json().catch(() => null);
+        throw new Error(errorBody?.message ?? '거래 등록 실패');
+    }
+
+    return response.json();
+}
+
+export async function fetchManagedTradeStatuses() {
+    const response = await fetch(`${API_BASE_URL}/api/trades/statuses`);
+    if (!response.ok) {
+        const errorBody = await response.json().catch(() => null);
+        throw new Error(errorBody?.message ?? '거래 현황 조회 실패');
+    }
+    return response.json();
+}
+
+function toOptionalNumber(value) {
+    if (value === undefined || value === null || value === '') {
+        return null;
+    }
+    return Number(value);
+}
+
 function mapTradeRiskResponse(result) {
     const monthlyMovePct = result.annualizedVolatilityPct / Math.sqrt(12);
     const rangeOffset = result.latestRate * (monthlyMovePct / 100);
