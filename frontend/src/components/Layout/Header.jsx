@@ -84,6 +84,9 @@ const Nav = styled.nav`
 `;
 
 const NavLink = styled(Link)`
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
     font-size: clamp(12px, 3vw, 13px);
     font-weight: 500;
     text-decoration: none;
@@ -94,12 +97,18 @@ const NavLink = styled(Link)`
 `;
 
 const UserText = styled.span`
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
     font-size: 12px;
     color: var(--text-h);
     white-space: nowrap;
 `;
 
 const AuthButton = styled.button`
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
     border: none;
     background: none;
     color: var(--text);

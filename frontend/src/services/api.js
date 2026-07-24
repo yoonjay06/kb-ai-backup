@@ -103,13 +103,12 @@ export async function createManagedTrade(formData) {
 
     const response = await fetch(`${API_BASE_URL}/api/trades`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify(payload),
     });
 
     if (!response.ok) {
-        const errorBody = await response.json().catch(() => null);
-        throw new Error(errorBody?.message ?? '거래 등록에 실패했습니다.');
+        throw await parseError(response, '거래 등록에 실패했습니다.');
     }
 
     return response.json();

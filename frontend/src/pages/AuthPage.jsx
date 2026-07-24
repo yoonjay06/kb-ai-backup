@@ -11,7 +11,7 @@ export default function AuthPage({ mode }) {
     const [errorMessage, setErrorMessage] = useState('');
     const [status, setStatus] = useState('idle');
 
-    const redirectTo = location.state?.from ?? '/trades';
+    const redirectTo = location.state?.from ?? '/';
 
     const handleChange = (event) => {
         const { name, value } = event.target;
