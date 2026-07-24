@@ -35,6 +35,8 @@ ecos:
   api-key: ${ECOS_API_KEY:}
   usd-stat-code: "731Y001"
   usd-item-code: "0000001"
+  jpy-item-code: "0000002"
+  cny-item-code: "0000053"
 
 gemini:
   api-key: ${GEMINI_API_KEY:}

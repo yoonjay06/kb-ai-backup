@@ -33,7 +33,7 @@ class ManagedTradeServiceTest {
                 3_000_000L
         );
         when(managedTradeRepository.findById(1L)).thenReturn(Optional.of(trade));
-        when(ecosClient.fetchRecentDailyRates(14)).thenReturn(List.of(1480.0, 1440.0));
+        when(ecosClient.fetchRecentDailyRates("USD", 14)).thenReturn(List.of(1480.0, 1440.0));
 
         ManagedTradeStatusResponse response = service.getStatus(1L);
 
@@ -56,12 +56,34 @@ class ManagedTradeServiceTest {
                 3_000_000L
         );
         when(managedTradeRepository.findById(2L)).thenReturn(Optional.of(trade));
-        when(ecosClient.fetchRecentDailyRates(14)).thenReturn(List.of(1480.0, 1481.0));
+        when(ecosClient.fetchRecentDailyRates("USD", 14)).thenReturn(List.of(1480.0, 1481.0));
 
         ManagedTradeStatusResponse response = service.getStatus(2L);
 
         assertThat(response.status()).isEqualTo("caution");
         assertThat(response.statusLabel()).isEqualTo("주의");
         assertThat(response.todayActions()).contains("입금/지급 예정일 기준 선물환 만기일을 확인하세요.");
+    }
+
+    @Test
+    void usesTradeCurrencyRatesForManagedTradeStatus() {
+        ManagedTrade trade = new ManagedTrade(
+                "import",
+                "JP",
+                "JPY",
+                8_000_000L,
+                LocalDate.now().plusMonths(2),
+                9.8,
+                10.1,
+                3_000_000L
+        );
+        when(managedTradeRepository.findById(3L)).thenReturn(Optional.of(trade));
+        when(ecosClient.fetchRecentDailyRates("JPY", 14)).thenReturn(List.of(9.8, 9.9));
+
+        ManagedTradeStatusResponse response = service.getStatus(3L);
+
+        assertThat(response.currentRate()).isEqualTo(9.9);
+        assertThat(response.expectedKrwAmount()).isEqualTo(79_200_000L);
+        assertThat(response.changeFromPreviousKrw()).isEqualTo(800_000L);
     }
 }

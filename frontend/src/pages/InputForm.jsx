@@ -199,31 +199,50 @@ export default function InputForm() {
                 {tradeStatus === 'success' && trades.length === 0 && (
                     <MutedText>아직 등록된 거래가 없습니다. 아래에서 첫 거래를 등록하세요.</MutedText>
                 )}
-                {trades.slice(0, 3).map((trade) => (
+                {trades.map((trade) => (
                     <TradeCard key={trade.tradeId} $status={trade.status}>
-                        <TradeTop>
-                            <strong>{trade.country} {trade.tradeType === 'export' ? '수출' : '수입'}</strong>
+                        <TradeSummary>
+                            <TradeMain>
+                                <strong>{trade.country} {trade.tradeType === 'export' ? '수출' : '수입'} · {trade.currency} {Number(trade.tradeAmount).toLocaleString()}</strong>
+                                <TradeMeta>결제 {trade.settlementDate} · 현재 {Number(trade.currentRate).toLocaleString()}원 · 변화 {signedKrw(trade.changeFromPreviousKrw)}</TradeMeta>
+                            </TradeMain>
                             <StatusBadge $status={trade.status}>{trade.statusLabel}</StatusBadge>
-                        </TradeTop>
-                        <TradeMeta>
-                            {trade.currency} {Number(trade.tradeAmount).toLocaleString()} · 결제 {trade.settlementDate}
-                        </TradeMeta>
-                        <MetricGrid>
-                            <Metric>
-                                <span>현재 환율</span>
-                                <strong>{Number(trade.currentRate).toLocaleString()}원</strong>
-                            </Metric>
-                            <Metric>
-                                <span>예상금액 변화</span>
-                                <strong className={Number(trade.changeFromPreviousKrw) < 0 ? 'down' : 'up'}>{signedKrw(trade.changeFromPreviousKrw)}</strong>
-                            </Metric>
-                        </MetricGrid>
-                        <TradeMessage>{trade.message}</TradeMessage>
-                        <ActionList>
-                            {trade.todayActions.slice(0, 3).map((action) => (
-                                <li key={action}>{action}</li>
-                            ))}
-                        </ActionList>
+                        </TradeSummary>
+                        <TradeDetails>
+                            <summary>상세 보기</summary>
+                            <DetailGrid>
+                                <Metric>
+                                    <span>현재 환율</span>
+                                    <strong>{Number(trade.currentRate).toLocaleString()}원</strong>
+                                </Metric>
+                                <Metric>
+                                    <span>이전 환율</span>
+                                    <strong>{Number(trade.previousRate).toLocaleString()}원</strong>
+                                </Metric>
+                                <Metric>
+                                    <span>예상 원화금액</span>
+                                    <strong>{formatKrw(trade.expectedKrwAmount)}</strong>
+                                </Metric>
+                                <Metric>
+                                    <span>이전 예상금액</span>
+                                    <strong>{formatKrw(trade.previousExpectedKrwAmount)}</strong>
+                                </Metric>
+                                <Metric>
+                                    <span>예상금액 변화</span>
+                                    <strong className={Number(trade.changeFromPreviousKrw) < 0 ? 'down' : 'up'}>{signedKrw(trade.changeFromPreviousKrw)}</strong>
+                                </Metric>
+                                <Metric>
+                                    <span>예상 손실</span>
+                                    <strong>{formatKrw(trade.estimatedLossKrw)}</strong>
+                                </Metric>
+                            </DetailGrid>
+                            <TradeMessage>{trade.message}</TradeMessage>
+                            <ActionList>
+                                {trade.todayActions.map((action) => (
+                                    <li key={action}>{action}</li>
+                                ))}
+                            </ActionList>
+                        </TradeDetails>
                     </TradeCard>
                 ))}
             </MonitorPanel>
@@ -401,17 +420,29 @@ const TradeCard = styled.article`
     border: 1px solid var(--border);
     border-left: 4px solid ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--border)'};
     border-radius: var(--radius-card);
-    padding: 0.9rem;
-    margin-top: 0.75rem;
+    padding: 0.65rem 0.75rem;
+    margin-top: 0.5rem;
     background: var(--bg);
 `;
 
-const TradeTop = styled.div`
+const TradeSummary = styled.div`
     display: flex;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 0.75rem;
-    color: var(--text-h);
-    font-size: 14px;
+`;
+
+const TradeMain = styled.div`
+    min-width: 0;
+
+    strong {
+        display: block;
+        color: var(--text-h);
+        font-size: 13px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
 `;
 
 const StatusBadge = styled.span`
@@ -428,11 +459,11 @@ const TradeMeta = styled.p`
     font-size: 12px;
 `;
 
-const MetricGrid = styled.div`
+const DetailGrid = styled.div`
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
-    margin-top: 10px;
+    margin-top: 8px;
 `;
 
 const Metric = styled.div`
@@ -459,6 +490,17 @@ const Metric = styled.div`
 
     .up {
         color: var(--success-text);
+    }
+`;
+
+const TradeDetails = styled.details`
+    margin-top: 6px;
+
+    summary {
+        cursor: pointer;
+        color: var(--text);
+        font-size: 12px;
+        list-style-position: inside;
     }
 `;
 

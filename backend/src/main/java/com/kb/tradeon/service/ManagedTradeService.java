@@ -14,6 +14,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class ManagedTradeService {
@@ -51,16 +53,19 @@ public class ManagedTradeService {
         ManagedTrade trade = managedTradeRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("관리 거래를 찾을 수 없습니다. id=" + id));
 
-        RateSnapshot rates = latestRateSnapshot();
+        RateSnapshot rates = latestRateSnapshot(trade.getCurrency());
         return buildStatus(trade, rates.currentRate(), rates.previousRate());
     }
 
     public List<ManagedTradeStatusResponse> findRecentStatuses() {
-        RateSnapshot rates = latestRateSnapshot();
+        Map<String, RateSnapshot> rateSnapshots = new ConcurrentHashMap<>();
         return managedTradeRepository.findTop20ByOrderByCreatedAtDesc()
                 .stream()
                 .sorted(Comparator.comparing(ManagedTrade::getSettlementDate))
-                .map(trade -> buildStatus(trade, rates.currentRate(), rates.previousRate()))
+                .map(trade -> {
+                    RateSnapshot rates = rateSnapshots.computeIfAbsent(trade.getCurrency(), this::latestRateSnapshot);
+                    return buildStatus(trade, rates.currentRate(), rates.previousRate());
+                })
                 .toList();
     }
 
@@ -94,8 +99,8 @@ public class ManagedTradeService {
         );
     }
 
-    private RateSnapshot latestRateSnapshot() {
-        List<Double> rates = ecosClient.fetchRecentDailyRates(14);
+    private RateSnapshot latestRateSnapshot(String currency) {
+        List<Double> rates = ecosClient.fetchRecentDailyRates(currency, 14);
         double currentRate = rates.get(rates.size() - 1);
         double previousRate = rates.size() >= 2 ? rates.get(rates.size() - 2) : currentRate;
         return new RateSnapshot(currentRate, previousRate);
