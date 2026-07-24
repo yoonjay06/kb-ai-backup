@@ -1,8 +1,8 @@
 // src/pages/InputForm.jsx
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
-import { createManagedTrade, fetchManagedTradeStatuses } from '../services/api';
+import { createManagedTrade } from '../services/api';
 
 const INITIAL_FORM = {
     country: 'US',
@@ -98,42 +98,15 @@ function validate(formData) {
     return errors;
 }
 
-function formatKrw(value) {
-    return `${Math.abs(Number(value ?? 0)).toLocaleString()}원`;
-}
-
-function signedKrw(value) {
-    const amount = Number(value ?? 0);
-    if (amount === 0) return '변화 없음';
-    return `${amount > 0 ? '+' : '-'}${formatKrw(amount)}`;
-}
-
 export default function InputForm() {
     const navigate = useNavigate();
     const [formData, setFormData] = useState(INITIAL_FORM);
     const [errors, setErrors] = useState({});
     const [touched, setTouched] = useState({});
-    const [trades, setTrades] = useState([]);
-    const [tradeStatus, setTradeStatus] = useState('idle');
     const [submitStatus, setSubmitStatus] = useState('idle');
 
     const currencyMeta = CURRENCY_META[formData.currency] ?? CURRENCY_META.USD;
 
-    const loadTrades = () => {
-        setTradeStatus('loading');
-        fetchManagedTradeStatuses()
-            .then((result) => {
-                setTrades(result);
-                setTradeStatus('success');
-            })
-            .catch(() => {
-                setTradeStatus('error');
-            });
-    };
-
-    useEffect(() => {
-        loadTrades();
-    }, []);
 
     const handleChange = (e) => {
         const { name, value, type, checked } = e.target;
@@ -189,64 +162,6 @@ export default function InputForm() {
     return (
         <Wrapper>
             <Title>내 거래 환율 리스크 모니터</Title>
-            <MonitorPanel>
-                <PanelHeader>
-                    <PanelTitle>관리 중인 거래</PanelTitle>
-                    <RefreshButton type="button" onClick={loadTrades}>새로고침</RefreshButton>
-                </PanelHeader>
-                {tradeStatus === 'loading' && <MutedText>거래 현황을 불러오는 중입니다.</MutedText>}
-                {tradeStatus === 'error' && <MutedText>거래 현황을 불러오지 못했습니다.</MutedText>}
-                {tradeStatus === 'success' && trades.length === 0 && (
-                    <MutedText>아직 등록된 거래가 없습니다. 아래에서 첫 거래를 등록하세요.</MutedText>
-                )}
-                {trades.map((trade) => (
-                    <TradeCard key={trade.tradeId} $status={trade.status}>
-                        <TradeSummary>
-                            <TradeMain>
-                                <strong>{trade.country} {trade.tradeType === 'export' ? '수출' : '수입'} · {trade.currency} {Number(trade.tradeAmount).toLocaleString()}</strong>
-                                <TradeMeta>결제 {trade.settlementDate} · 현재 {Number(trade.currentRate).toLocaleString()}원 · 변화 {signedKrw(trade.changeFromPreviousKrw)}</TradeMeta>
-                            </TradeMain>
-                            <StatusBadge $status={trade.status}>{trade.statusLabel}</StatusBadge>
-                        </TradeSummary>
-                        <TradeDetails>
-                            <summary>상세 보기</summary>
-                            <DetailGrid>
-                                <Metric>
-                                    <span>현재 환율</span>
-                                    <strong>{Number(trade.currentRate).toLocaleString()}원</strong>
-                                </Metric>
-                                <Metric>
-                                    <span>이전 환율</span>
-                                    <strong>{Number(trade.previousRate).toLocaleString()}원</strong>
-                                </Metric>
-                                <Metric>
-                                    <span>예상 원화금액</span>
-                                    <strong>{formatKrw(trade.expectedKrwAmount)}</strong>
-                                </Metric>
-                                <Metric>
-                                    <span>이전 예상금액</span>
-                                    <strong>{formatKrw(trade.previousExpectedKrwAmount)}</strong>
-                                </Metric>
-                                <Metric>
-                                    <span>예상금액 변화</span>
-                                    <strong className={Number(trade.changeFromPreviousKrw) < 0 ? 'down' : 'up'}>{signedKrw(trade.changeFromPreviousKrw)}</strong>
-                                </Metric>
-                                <Metric>
-                                    <span>예상 손실</span>
-                                    <strong>{formatKrw(trade.estimatedLossKrw)}</strong>
-                                </Metric>
-                            </DetailGrid>
-                            <TradeMessage>{trade.message}</TradeMessage>
-                            <ActionList>
-                                {trade.todayActions.map((action) => (
-                                    <li key={action}>{action}</li>
-                                ))}
-                            </ActionList>
-                        </TradeDetails>
-                    </TradeCard>
-                ))}
-            </MonitorPanel>
-
             <Title>수출입 거래 등록</Title>
             <form onSubmit={handleSubmit} noValidate>
                 <Field>
@@ -375,147 +290,6 @@ const Wrapper = styled.div`
 const Title = styled.h1`
     font-size: 22px;
     margin-bottom: 1.5rem;
-`;
-
-const MonitorPanel = styled.section`
-    border: 1px solid var(--border);
-    border-radius: var(--radius-card);
-    padding: 1rem;
-    margin-bottom: 2rem;
-    background: var(--bg-surface);
-`;
-
-const PanelHeader = styled.div`
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.75rem;
-`;
-
-const PanelTitle = styled.h2`
-    font-size: 15px;
-`;
-
-const RefreshButton = styled.button`
-    border: 1px solid var(--border);
-    border-radius: var(--radius-button);
-    background: var(--bg);
-    color: var(--text-h);
-    padding: 6px 10px;
-    cursor: pointer;
-`;
-
-const MutedText = styled.p`
-    font-size: 13px;
-    color: var(--text);
-`;
-
-const STATUS_COLORS = {
-    stable: { bg: 'var(--success-bg)', text: 'var(--success-text)' },
-    caution: { bg: 'var(--warning-bg)', text: 'var(--warning-text)' },
-    risk: { bg: 'var(--danger-bg)', text: 'var(--danger-text)' },
-};
-
-const TradeCard = styled.article`
-    border: 1px solid var(--border);
-    border-left: 4px solid ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--border)'};
-    border-radius: var(--radius-card);
-    padding: 0.65rem 0.75rem;
-    margin-top: 0.5rem;
-    background: var(--bg);
-`;
-
-const TradeSummary = styled.div`
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.75rem;
-`;
-
-const TradeMain = styled.div`
-    min-width: 0;
-
-    strong {
-        display: block;
-        color: var(--text-h);
-        font-size: 13px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-`;
-
-const StatusBadge = styled.span`
-    font-size: 12px;
-    padding: 3px 9px;
-    border-radius: 999px;
-    background: ${(props) => STATUS_COLORS[props.$status]?.bg ?? 'var(--bg-surface)'};
-    color: ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--text)'};
-`;
-
-const TradeMeta = styled.p`
-    margin-top: 4px;
-    color: var(--text);
-    font-size: 12px;
-`;
-
-const DetailGrid = styled.div`
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-    margin-top: 8px;
-`;
-
-const Metric = styled.div`
-    border: 1px solid var(--border);
-    border-radius: var(--radius-button);
-    padding: 8px;
-
-    span {
-        display: block;
-        font-size: 11px;
-        color: var(--text);
-    }
-
-    strong {
-        display: block;
-        margin-top: 2px;
-        color: var(--text-h);
-        font-size: 13px;
-    }
-
-    .down {
-        color: var(--danger-text);
-    }
-
-    .up {
-        color: var(--success-text);
-    }
-`;
-
-const TradeDetails = styled.details`
-    margin-top: 6px;
-
-    summary {
-        cursor: pointer;
-        color: var(--text);
-        font-size: 12px;
-        list-style-position: inside;
-    }
-`;
-
-const TradeMessage = styled.p`
-    margin-top: 8px;
-    font-size: 13px;
-    color: var(--text-h);
-`;
-
-const ActionList = styled.ul`
-    margin: 8px 0 0;
-    padding-left: 1.1rem;
-    color: var(--text);
-    font-size: 12px;
-    line-height: 1.5;
 `;
 
 const Field = styled.div`
