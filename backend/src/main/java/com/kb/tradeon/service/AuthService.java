@@ -34,7 +34,7 @@ public class AuthService {
     public AuthResponse register(RegisterRequest request) {
         String username = normalizeUsername(request.username());
         if (appUserRepository.existsByUsername(username)) {
-            throw new DuplicateUsernameException("이미 사용 중인 아이디입니다.");
+            throw new DuplicateUsernameException("\uC774\uBBF8 \uC0AC\uC6A9 \uC911\uC778 \uC544\uC774\uB514\uC785\uB2C8\uB2E4.");
         }
 
         AppUser user = appUserRepository.save(new AppUser(
@@ -50,10 +50,10 @@ public class AuthService {
     public AuthResponse login(AuthRequest request) {
         String username = normalizeUsername(request.username());
         AppUser user = appUserRepository.findByUsername(username)
-                .orElseThrow(() -> new AuthenticationRequiredException("아이디 또는 비밀번호가 올바르지 않습니다."));
+                .orElseThrow(() -> new AuthenticationRequiredException("\uC544\uC774\uB514 \uB610\uB294 \uBE44\uBC00\uBC88\uD638\uAC00 \uC62C\uBC14\uB974\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4."));
 
         if (!passwordHashService.matches(request.password(), user.getPasswordHash())) {
-            throw new AuthenticationRequiredException("아이디 또는 비밀번호가 올바르지 않습니다.");
+            throw new AuthenticationRequiredException("\uC544\uC774\uB514 \uB610\uB294 \uBE44\uBC00\uBC88\uD638\uAC00 \uC62C\uBC14\uB974\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.");
         }
 
         return issueSession(user);
@@ -64,7 +64,7 @@ public class AuthService {
         String token = extractBearerToken(authorizationHeader);
         return authSessionRepository.findByToken(token)
                 .map(AuthSession::getUser)
-                .orElseThrow(() -> new AuthenticationRequiredException("로그인이 필요합니다."));
+                .orElseThrow(() -> new AuthenticationRequiredException("\uB85C\uADF8\uC778\uC774 \uD544\uC694\uD569\uB2C8\uB2E4."));
     }
 
     @Transactional
@@ -94,11 +94,11 @@ public class AuthService {
 
     private String extractBearerToken(String authorizationHeader) {
         if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
-            throw new AuthenticationRequiredException("로그인이 필요합니다.");
+            throw new AuthenticationRequiredException("\uB85C\uADF8\uC778\uC774 \uD544\uC694\uD569\uB2C8\uB2E4.");
         }
         String token = authorizationHeader.substring("Bearer ".length()).trim();
         if (token.isBlank()) {
-            throw new AuthenticationRequiredException("로그인이 필요합니다.");
+            throw new AuthenticationRequiredException("\uB85C\uADF8\uC778\uC774 \uD544\uC694\uD569\uB2C8\uB2E4.");
         }
         return token;
     }

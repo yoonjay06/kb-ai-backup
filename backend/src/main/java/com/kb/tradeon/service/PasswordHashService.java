@@ -36,7 +36,7 @@ public class PasswordHashService {
             SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
             return Base64.getEncoder().encodeToString(factory.generateSecret(spec).getEncoded());
         } catch (Exception e) {
-            throw new IllegalStateException("비밀번호 해시에 실패했습니다.", e);
+            throw new IllegalStateException("\uBE44\uBC00\uBC88\uD638 \uD574\uC2DC\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.", e);
         }
     }
 }

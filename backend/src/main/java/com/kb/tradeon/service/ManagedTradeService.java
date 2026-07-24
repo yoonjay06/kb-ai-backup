@@ -58,7 +58,7 @@ public class ManagedTradeService {
     public ManagedTradeStatusResponse getStatus(String authorizationHeader, Long id) {
         AppUser user = authService.requireUser(authorizationHeader);
         ManagedTrade trade = managedTradeRepository.findByIdAndUser(id, user)
-                .orElseThrow(() -> new EntityNotFoundException("?? ??? ?? ? ????. id=" + id));
+                .orElseThrow(() -> new EntityNotFoundException("관리 거래를 찾을 수 없습니다. id=" + id));
 
         RateSnapshot rates = latestRateSnapshot(trade.getCurrency());
         return buildStatus(trade, rates.currentRate(), rates.previousRate());
@@ -80,7 +80,7 @@ public class ManagedTradeService {
     public void delete(String authorizationHeader, Long id) {
         AppUser user = authService.requireUser(authorizationHeader);
         ManagedTrade trade = managedTradeRepository.findByIdAndUser(id, user)
-                .orElseThrow(() -> new EntityNotFoundException("?? ??? ?? ? ????. id=" + id));
+                .orElseThrow(() -> new EntityNotFoundException("관리 거래를 찾을 수 없습니다. id=" + id));
         managedTradeRepository.delete(trade);
     }
 
