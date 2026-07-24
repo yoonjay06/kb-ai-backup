@@ -161,8 +161,8 @@ export default function InputForm() {
 
     return (
         <Wrapper>
-            <Title>내 거래 환율 리스크 모니터</Title>
-            <Title>수출입 거래 등록</Title>
+            <PageTitle>수출입 거래 리스크 분석</PageTitle>
+            <Title>거래 조건 입력</Title>
             <form onSubmit={handleSubmit} noValidate>
                 <Field>
                     <Label>거래유형</Label>
@@ -287,9 +287,17 @@ const Wrapper = styled.div`
     padding: 2rem;
 `;
 
-const Title = styled.h1`
-    font-size: 22px;
+const PageTitle = styled.h1`
+    font-size: clamp(26px, 7vw, 34px);
+    line-height: 1.2;
+    color: var(--text-h);
     margin-bottom: 1.5rem;
+`;
+
+const Title = styled.h2`
+    font-size: 18px;
+    color: var(--text-h);
+    margin-bottom: 1rem;
 `;
 
 const Field = styled.div`
