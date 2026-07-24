@@ -14,6 +14,17 @@ function signedKrw(value) {
     return `${amount > 0 ? '+' : '-'}${formatKrw(amount)}`;
 }
 
+function formatTargetGap(value) {
+    if (value === null || value === undefined) {
+        return '미설정';
+    }
+    const gap = Number(value);
+    if (gap === 0) {
+        return '0%';
+    }
+    return `${gap > 0 ? '+' : ''}${gap}%`;
+}
+
 function toDashboardState(trade) {
     return {
         managedTradeId: trade.tradeId,
@@ -115,7 +126,7 @@ export default function TradeMonitor() {
                         <QuickGrid>
                             <Metric><span>예상 원화금액</span><strong>{formatKrw(trade.expectedKrwAmount)}</strong></Metric>
                             <Metric><span>예상 손실</span><strong>{formatKrw(trade.estimatedLossKrw)}</strong></Metric>
-                            <Metric><span>다시 보기</span><strong>분석 화면 열기</strong></Metric>
+                            <Metric><span>목표환율 대비</span><strong>{formatTargetGap(trade.targetGapPct)}</strong></Metric>
                         </QuickGrid>
                     </TradeCard>
                 ))}

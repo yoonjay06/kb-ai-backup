@@ -86,7 +86,9 @@ const Nav = styled.nav`
 const NavLink = styled(Link)`
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     height: 26px;
+    box-sizing: border-box;
     font-size: clamp(12px, 3vw, 13px);
     font-weight: 500;
     text-decoration: none;
@@ -99,22 +101,29 @@ const NavLink = styled(Link)`
 const UserText = styled.span`
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     height: 26px;
+    box-sizing: border-box;
     font-size: 12px;
     color: var(--text-h);
     white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    padding-bottom: 2px;
 `;
 
 const AuthButton = styled.button`
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     height: 26px;
+    box-sizing: border-box;
     border: none;
+    border-bottom: 2px solid transparent;
     background: none;
     color: var(--text);
     cursor: pointer;
     font-size: 12px;
-    padding: 0;
+    padding: 0 0 2px;
     white-space: nowrap;
 
     &:hover {
