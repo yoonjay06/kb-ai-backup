@@ -287,7 +287,7 @@ export default function InputForm() {
                         maxLength={10}
                         $hasError={!!errors.settlement_date}
                     />
-                    <FieldHint>연도 4자리, 월 2자리, 일 2자리로 입력합니다. 일자는 31까지만 입력할 수 있습니다.</FieldHint>
+                    <FieldHint>결제 예정일은 오늘 이후 날짜로 입력해주세요.</FieldHint>
                     {errors.settlement_date && <ErrorText>{errors.settlement_date}</ErrorText>}
                 </Field>
 
