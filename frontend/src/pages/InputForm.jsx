@@ -1,8 +1,8 @@
 // src/pages/InputForm.jsx
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
-import { createManagedTrade } from '../services/api';
+import { createManagedTrade, getStoredAuth } from '../services/api';
 
 const INITIAL_FORM = {
     country: 'US',
@@ -104,9 +104,19 @@ export default function InputForm() {
     const [errors, setErrors] = useState({});
     const [touched, setTouched] = useState({});
     const [submitStatus, setSubmitStatus] = useState('idle');
+    const [auth] = useState(() => getStoredAuth());
 
     const currencyMeta = CURRENCY_META[formData.currency] ?? CURRENCY_META.USD;
 
+    useEffect(() => {
+        if (!auth) {
+            navigate('/login', { replace: true, state: { from: '/' } });
+        }
+    }, [auth, navigate]);
+
+    if (!auth) {
+        return null;
+    }
 
     const handleChange = (e) => {
         const { name, value, type, checked } = e.target;
@@ -151,8 +161,8 @@ export default function InputForm() {
 
         setSubmitStatus('loading');
         try {
-            await createManagedTrade(formData);
-            navigate('/dashboard', { state: formData });
+            const createdTrade = await createManagedTrade(formData);
+            navigate('/dashboard', { state: { ...formData, managedTradeId: createdTrade.id } });
         } catch (err) {
             setErrors((prev) => ({ ...prev, submit: err.message }));
             setSubmitStatus('error');
@@ -282,16 +292,16 @@ export default function InputForm() {
 }
 
 const Wrapper = styled.div`
-    max-width: 520px;
+    max-width: var(--page-max-width);
     margin: 0 auto;
-    padding: 2rem;
+    padding: var(--page-padding);
 `;
 
 const PageTitle = styled.h1`
-    font-size: clamp(26px, 7vw, 34px);
+    font-size: clamp(26px, 5vw, 32px);
     line-height: 1.2;
     color: var(--text-h);
-    margin-bottom: 1.5rem;
+    margin-bottom: 1.25rem;
 `;
 
 const Title = styled.h2`

@@ -2,9 +2,12 @@ package com.kb.tradeon.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -21,6 +24,10 @@ public class ManagedTrade {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private AppUser user;
 
     @Column(name = "trade_type", nullable = false)
     private String tradeType;
@@ -50,6 +57,7 @@ public class ManagedTrade {
     private LocalDateTime createdAt;
 
     public ManagedTrade(
+            AppUser user,
             String tradeType,
             String country,
             String currency,
@@ -59,6 +67,7 @@ public class ManagedTrade {
             Double warningRate,
             Long lossLimitKrw
     ) {
+        this.user = user;
         this.tradeType = tradeType;
         this.country = country;
         this.currency = currency;

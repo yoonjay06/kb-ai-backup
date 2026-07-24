@@ -1,6 +1,7 @@
 package com.kb.tradeon.service;
 
 import com.kb.tradeon.client.EcosClient;
+import com.kb.tradeon.domain.AppUser;
 import com.kb.tradeon.domain.ManagedTrade;
 import com.kb.tradeon.dto.ManagedTradeRequest;
 import com.kb.tradeon.dto.ManagedTradeResponse;
@@ -22,14 +23,18 @@ public class ManagedTradeService {
 
     private final ManagedTradeRepository managedTradeRepository;
     private final EcosClient ecosClient;
+    private final AuthService authService;
 
-    public ManagedTradeService(ManagedTradeRepository managedTradeRepository, EcosClient ecosClient) {
+    public ManagedTradeService(ManagedTradeRepository managedTradeRepository, EcosClient ecosClient, AuthService authService) {
         this.managedTradeRepository = managedTradeRepository;
         this.ecosClient = ecosClient;
+        this.authService = authService;
     }
 
-    public ManagedTradeResponse create(ManagedTradeRequest request) {
+    public ManagedTradeResponse create(String authorizationHeader, ManagedTradeRequest request) {
+        AppUser user = authService.requireUser(authorizationHeader);
         ManagedTrade trade = managedTradeRepository.save(new ManagedTrade(
+                user,
                 request.tradeType(),
                 request.country(),
                 request.currency(),
@@ -42,24 +47,27 @@ public class ManagedTradeService {
         return toResponse(trade);
     }
 
-    public List<ManagedTradeResponse> findRecent() {
-        return managedTradeRepository.findTop20ByOrderByCreatedAtDesc()
+    public List<ManagedTradeResponse> findRecent(String authorizationHeader) {
+        AppUser user = authService.requireUser(authorizationHeader);
+        return managedTradeRepository.findTop20ByUserOrderByCreatedAtDesc(user)
                 .stream()
                 .map(this::toResponse)
                 .toList();
     }
 
-    public ManagedTradeStatusResponse getStatus(Long id) {
-        ManagedTrade trade = managedTradeRepository.findById(id)
+    public ManagedTradeStatusResponse getStatus(String authorizationHeader, Long id) {
+        AppUser user = authService.requireUser(authorizationHeader);
+        ManagedTrade trade = managedTradeRepository.findByIdAndUser(id, user)
                 .orElseThrow(() -> new EntityNotFoundException("관리 거래를 찾을 수 없습니다. id=" + id));
 
         RateSnapshot rates = latestRateSnapshot(trade.getCurrency());
         return buildStatus(trade, rates.currentRate(), rates.previousRate());
     }
 
-    public List<ManagedTradeStatusResponse> findRecentStatuses() {
+    public List<ManagedTradeStatusResponse> findRecentStatuses(String authorizationHeader) {
+        AppUser user = authService.requireUser(authorizationHeader);
         Map<String, RateSnapshot> rateSnapshots = new ConcurrentHashMap<>();
-        return managedTradeRepository.findTop20ByOrderByCreatedAtDesc()
+        return managedTradeRepository.findTop20ByUserOrderByCreatedAtDesc(user)
                 .stream()
                 .sorted(Comparator.comparing(ManagedTrade::getSettlementDate))
                 .map(trade -> {
@@ -67,6 +75,13 @@ public class ManagedTradeService {
                     return buildStatus(trade, rates.currentRate(), rates.previousRate());
                 })
                 .toList();
+    }
+
+    public void delete(String authorizationHeader, Long id) {
+        AppUser user = authService.requireUser(authorizationHeader);
+        ManagedTrade trade = managedTradeRepository.findByIdAndUser(id, user)
+                .orElseThrow(() -> new EntityNotFoundException("관리 거래를 찾을 수 없습니다. id=" + id));
+        managedTradeRepository.delete(trade);
     }
 
     private ManagedTradeStatusResponse buildStatus(ManagedTrade trade, double currentRate, double previousRate) {

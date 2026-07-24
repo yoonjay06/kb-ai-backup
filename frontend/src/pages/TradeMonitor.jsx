@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
-import { fetchManagedTradeStatuses } from '../services/api';
+import { deleteManagedTrade, fetchManagedTradeStatuses, getStoredAuth } from '../services/api';
 
 function formatKrw(value) {
     return `${Math.abs(Number(value ?? 0)).toLocaleString()}원`;
@@ -14,8 +14,20 @@ function signedKrw(value) {
     return `${amount > 0 ? '+' : '-'}${formatKrw(amount)}`;
 }
 
+function formatTargetGap(value) {
+    if (value === null || value === undefined) {
+        return '미설정';
+    }
+    const gap = Number(value);
+    if (gap === 0) {
+        return '0%';
+    }
+    return `${gap > 0 ? '+' : ''}${gap}%`;
+}
+
 function toDashboardState(trade) {
     return {
+        managedTradeId: trade.tradeId,
         trade_type: trade.tradeType,
         country: trade.country,
         currency: trade.currency,
@@ -32,6 +44,7 @@ export default function TradeMonitor() {
     const navigate = useNavigate();
     const [trades, setTrades] = useState([]);
     const [status, setStatus] = useState('idle');
+    const [auth] = useState(() => getStoredAuth());
 
     const loadTrades = () => {
         setStatus('loading');
@@ -46,11 +59,33 @@ export default function TradeMonitor() {
     };
 
     useEffect(() => {
+        if (!auth) {
+            navigate('/login', { replace: true, state: { from: '/trades' } });
+            return;
+        }
         loadTrades();
-    }, []);
+    }, [auth, navigate]);
+
+    if (!auth) {
+        return null;
+    }
 
     const openAnalysis = (trade) => {
         navigate('/dashboard', { state: toDashboardState(trade) });
+    };
+
+    const handleDelete = async (event, trade) => {
+        event.stopPropagation();
+        if (!window.confirm('\uC774 \uAC70\uB798\uB97C \uC0AD\uC81C\uD560\uAE4C\uC694?')) {
+            return;
+        }
+
+        try {
+            await deleteManagedTrade(trade.tradeId);
+            setTrades((current) => current.filter((item) => item.tradeId !== trade.tradeId));
+        } catch {
+            window.alert('\uAC70\uB798 \uC0AD\uC81C\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.');
+        }
     };
 
     return (
@@ -83,12 +118,15 @@ export default function TradeMonitor() {
                                 <strong>{trade.country} {trade.tradeType === 'export' ? '수출' : '수입'} · {trade.currency} {Number(trade.tradeAmount).toLocaleString()}</strong>
                                 <TradeMeta>결제 {trade.settlementDate} · 현재 {Number(trade.currentRate).toLocaleString()}원 · 변화 {signedKrw(trade.changeFromPreviousKrw)}</TradeMeta>
                             </TradeMain>
-                            <StatusBadge $status={trade.status}>{trade.statusLabel}</StatusBadge>
+                            <CardActions>
+                                <StatusBadge $status={trade.status}>{trade.statusLabel}</StatusBadge>
+                                <DeleteButton type="button" onClick={(event) => handleDelete(event, trade)}>{'\uC0AD\uC81C'}</DeleteButton>
+                            </CardActions>
                         </TradeSummary>
                         <QuickGrid>
                             <Metric><span>예상 원화금액</span><strong>{formatKrw(trade.expectedKrwAmount)}</strong></Metric>
                             <Metric><span>예상 손실</span><strong>{formatKrw(trade.estimatedLossKrw)}</strong></Metric>
-                            <Metric><span>다시 보기</span><strong>분석 화면 열기</strong></Metric>
+                            <Metric><span>목표환율 대비</span><strong>{formatTargetGap(trade.targetGapPct)}</strong></Metric>
                         </QuickGrid>
                     </TradeCard>
                 ))}
@@ -99,9 +137,9 @@ export default function TradeMonitor() {
 
 const STATUS_COLORS = { stable: { bg: 'var(--success-bg)', text: 'var(--success-text)' }, caution: { bg: 'var(--warning-bg)', text: 'var(--warning-text)' }, risk: { bg: 'var(--danger-bg)', text: 'var(--danger-text)' } };
 
-const Wrapper = styled.div`max-width: 760px; margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 2rem) 3rem;`;
+const Wrapper = styled.div`max-width: var(--page-max-width); margin: 0 auto; padding: var(--page-padding);`;
 const HeaderRow = styled.div`display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; margin-bottom: 1.2rem; @media (max-width: 560px) { flex-direction: column; }`;
-const Title = styled.h1`font-size: clamp(22px, 6vw, 30px); line-height: 1.2; color: var(--text-h);`;
+const Title = styled.h1`font-size: clamp(26px, 5vw, 32px); line-height: 1.2; color: var(--text-h);`;
 const SubTitle = styled.p`margin-top: 6px; color: var(--text); font-size: 13px;`;
 const ButtonGroup = styled.div`display: flex; gap: 8px; flex-shrink: 0;`;
 const OutlineButton = styled.button`border: 1px solid var(--border); border-radius: var(--radius-button); background: var(--bg); color: var(--text-h); padding: 8px 11px; cursor: pointer;`;
@@ -109,10 +147,12 @@ const PrimaryButton = styled(OutlineButton)`border-color: var(--accent); backgro
 const MutedText = styled.p`font-size: 13px; color: var(--text);`;
 const EmptyBox = styled.div`border: 1px solid var(--border); border-radius: var(--radius-card); padding: 1rem; color: var(--text); background: var(--bg-surface); strong, span { display: block; } strong { color: var(--text-h); margin-bottom: 4px; }`;
 const TradeList = styled.div`display: grid; gap: 0.6rem;`;
-const TradeCard = styled.button`width: 100%; text-align: left; border: 1px solid var(--border); border-left: 4px solid ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--border)'}; border-radius: var(--radius-card); padding: 0.75rem; background: var(--bg); cursor: pointer; &:hover { border-color: ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--accent)'}; }`;
+const TradeCard = styled.div`width: 100%; text-align: left; border: 1px solid var(--border); border-left: 4px solid ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--border)'}; border-radius: var(--radius-card); padding: 0.75rem; background: var(--bg); cursor: pointer; &:hover { border-color: ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--accent)'}; }`;
 const TradeSummary = styled.div`display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem;`;
 const TradeMain = styled.div`min-width: 0; strong { display: block; color: var(--text-h); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }`;
 const TradeMeta = styled.p`margin-top: 4px; color: var(--text); font-size: 12px;`;
+const CardActions = styled.div`display: flex; align-items: center; gap: 6px; flex-shrink: 0;`;
 const StatusBadge = styled.span`font-size: 12px; padding: 3px 9px; border-radius: 999px; background: ${(props) => STATUS_COLORS[props.$status]?.bg ?? 'var(--bg-surface)'}; color: ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--text)'}; white-space: nowrap;`;
+const DeleteButton = styled.button`border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--text); font-size: 12px; padding: 3px 8px; cursor: pointer; &:hover { border-color: var(--danger-text); color: var(--danger-text); }`;
 const QuickGrid = styled.div`display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; @media (max-width: 560px) { grid-template-columns: 1fr; }`;
 const Metric = styled.div`border: 1px solid var(--border); border-radius: var(--radius-button); padding: 7px 8px; span { display: block; color: var(--text); font-size: 11px; } strong { display: block; margin-top: 2px; color: var(--text-h); font-size: 12px; }`;

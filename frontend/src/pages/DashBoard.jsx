@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import styled from 'styled-components';
-import { fetchTradeRiskConsult } from '../services/api';
+import { fetchManagedTradeStatus, fetchTradeRiskConsult } from '../services/api';
+import { findTradeFinanceProduct } from '../data/tradeFinanceProducts';
 import { useDarkMode } from '../hooks/useDarkMode';
 
 function formatKrw(value) {
@@ -16,6 +17,16 @@ function cleanReportLine(line) {
         .replace(/^\*\s*/, '')
         .replace(/\*\*/g, '')
         .trim();
+}
+
+function enrichProduct(product) {
+    const catalogProduct = findTradeFinanceProduct(product.id ?? product.name);
+    return catalogProduct ? { ...catalogProduct, ...product } : product;
+}
+
+function productDetailPath(product) {
+    const catalogProduct = findTradeFinanceProduct(product.id ?? product.name);
+    return `/product/${catalogProduct?.id ?? encodeURIComponent(product.id ?? product.name)}`;
 }
 
 function ReportContent({ text }) {
@@ -41,14 +52,21 @@ export default function Dashboard() {
     const inputData = location.state;
 
     const [data, setData] = useState(null);
+    const [managedStatus, setManagedStatus] = useState(null);
     const [status, setStatus] = useState('loading');
     const [errorMessage, setErrorMessage] = useState('');
 
     const loadData = () => {
         setStatus('loading');
-        fetchTradeRiskConsult(inputData)
-            .then((result) => {
+        setManagedStatus(null);
+
+        const managedTradeId = inputData?.managedTradeId ?? inputData?.tradeId;
+        const statusRequest = managedTradeId ? fetchManagedTradeStatus(managedTradeId) : Promise.resolve(null);
+
+        Promise.all([fetchTradeRiskConsult(inputData), statusRequest])
+            .then(([result, tradeStatus]) => {
                 setData(result);
+                setManagedStatus(tradeStatus);
                 setStatus('success');
             })
             .catch((err) => {
@@ -99,13 +117,18 @@ export default function Dashboard() {
         action_items,
     } = data;
 
-    const riskClassMap = { 저위험: 'low', 중위험: 'medium', 고위험: 'high' };
-    const riskLevel = riskClassMap[volatility_analysis.risk_grade] || 'medium';
+    const riskClassMap = { '\uC800\uC704\uD5D8': 'low', '\uC911\uC704\uD5D8': 'medium', '\uACE0\uC704\uD5D8': 'high', stable: 'low', caution: 'medium', risk: 'high' };
+    const displayedStatusLabel = managedStatus?.statusLabel ?? volatility_analysis.risk_grade;
+    const riskLevel = riskClassMap[managedStatus?.status ?? volatility_analysis.risk_grade] || 'medium';
     const chartLineColor = isDark ? '#f3f4f6' : '#1A1A1A';
     const chartTickColor = isDark ? '#6b7280' : '#999';
     const displayCurrency = volatility_analysis.currency ?? inputData?.currency ?? 'USD';
     const tradeAmount = inputData?.trade_amount ?? inputData?.tradeAmount ?? 0;
-    const trendData = rate_trend?.length ? rate_trend : [{ date: '현재', rate: volatility_analysis.current_rate }];
+    const trendData = rate_trend?.length ? rate_trend : [{ date: '\uD604\uC7AC', rate: volatility_analysis.current_rate }];
+    const displayedActions = managedStatus?.todayActions?.length ? managedStatus.todayActions : action_items;
+    const displayedExposure = managedStatus?.estimatedLossKrw ?? risk_exposure.amount_krw;
+    const displayedCurrentRate = managedStatus?.currentRate ?? volatility_analysis.current_rate;
+    const displayProducts = matched_products.map(enrichProduct);
 
     return (
         <Wrapper>
@@ -122,20 +145,20 @@ export default function Dashboard() {
                 <DecisionTop>
                     <div>
                         <CardLabel>현재 판단</CardLabel>
-                        <DecisionTitle>{volatility_analysis.risk_grade}</DecisionTitle>
+                        <DecisionTitle>{displayedStatusLabel}</DecisionTitle>
                     </div>
                     <Badge $level={riskLevel}>{recommended_hedge_ratio_pct ?? 0}% 헤지 검토</Badge>
                 </DecisionTop>
                 <DecisionText>
-                    예상 {displayCurrency}/KRW 범위는 {volatility_analysis.expected_range.min.toLocaleString()}원~
-                    {volatility_analysis.expected_range.max.toLocaleString()}원이고, 예상 노출액은 약 {formatKrw(risk_exposure.amount_krw)}입니다.
+                    {managedStatus?.message ??
+                        ('\uD604\uC7AC ' + displayCurrency + '/KRW \uD658\uC728\uC740 ' + Number(displayedCurrentRate).toLocaleString() + '\uC6D0\uC774\uACE0 \uC608\uC0C1 \uB178\uCD9C\uC561\uC740 \uC57D ' + formatKrw(displayedExposure) + '\uC785\uB2C8\uB2E4.')}
                 </DecisionText>
             </DecisionPanel>
 
             <Card>
                 <CardLabel>오늘 해야 할 일</CardLabel>
                 <ActionList>
-                    {action_items.map((action) => (
+                    {displayedActions.map((action) => (
                         <li key={action}>{action}</li>
                     ))}
                 </ActionList>
@@ -169,7 +192,7 @@ export default function Dashboard() {
                 </Card>
                 <Card>
                     <CardLabel>예상 리스크 노출액</CardLabel>
-                    <ExposureValue>{formatKrw(risk_exposure.amount_krw)}</ExposureValue>
+                    <ExposureValue>{formatKrw(displayedExposure)}</ExposureValue>
                     <CardSub>{risk_exposure.description}</CardSub>
                 </Card>
             </CardGrid>
@@ -184,18 +207,18 @@ export default function Dashboard() {
             </Card>
 
             <SectionTitle>신청 가능성 기준 추천 상품</SectionTitle>
-            {matched_products.map((product) => (
-                <ProductCard key={product.name} onClick={() => navigate(`/product/${encodeURIComponent(product.name)}`, { state: product })}>
+            {displayProducts.map((product) => (
+                <ProductCard key={product.name} onClick={() => navigate(productDetailPath(product), { state: product })}>
                     <ProductTop>
                         <ProductName>{product.name}</ProductName>
                         <Likelihood>{product.application_likelihood}</Likelihood>
                     </ProductTop>
                     <CardSub>{product.eligible_note}</CardSub>
-                    {product.missing_conditions.length > 0 && (
+                    {(product.missing_conditions ?? []).length > 0 && (
                         <MissingText>보완 필요: {product.missing_conditions.join(', ')}</MissingText>
                     )}
                     <ChecklistPreview>
-                        {product.document_checklist.slice(0, 3).map((item) => (
+                        {(product.document_checklist ?? []).slice(0, 3).map((item) => (
                             <li key={item}>{item}</li>
                         ))}
                     </ChecklistPreview>
@@ -211,9 +234,9 @@ export default function Dashboard() {
 }
 
 const Wrapper = styled.div`
-    max-width: 760px;
+    max-width: var(--page-max-width);
     margin: 0 auto;
-    padding: 2rem;
+    padding: var(--page-padding);
 `;
 
 const LoadingBox = styled.div`
@@ -315,7 +338,8 @@ const DecisionTop = styled.div`
 `;
 
 const DecisionTitle = styled.h1`
-    font-size: 28px;
+    font-size: clamp(26px, 5vw, 32px);
+    line-height: 1.2;
 `;
 
 const DecisionText = styled.p`

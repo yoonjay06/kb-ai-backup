@@ -14,8 +14,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -23,6 +26,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(ManagedTradeController.class)
 class ManagedTradeControllerTest {
+
+    private static final String AUTH_HEADER = "Bearer test-token";
 
     @Autowired
     private MockMvc mockMvc;
@@ -33,21 +38,11 @@ class ManagedTradeControllerTest {
     @Test
     void createsManagedTrade() throws Exception {
         LocalDate settlementDate = LocalDate.now().plusMonths(2);
-        given(managedTradeService.create(org.mockito.ArgumentMatchers.any()))
-                .willReturn(new ManagedTradeResponse(
-                        1L,
-                        "export",
-                        "US",
-                        "USD",
-                        100000L,
-                        settlementDate,
-                        1480.0,
-                        1450.0,
-                        3000000L,
-                        LocalDateTime.now()
-                ));
+        given(managedTradeService.create(eq(AUTH_HEADER), any()))
+                .willReturn(new ManagedTradeResponse(1L, "export", "US", "USD", 100000L, settlementDate, 1480.0, 1450.0, 3000000L, LocalDateTime.now()));
 
         mockMvc.perform(post("/api/trades")
+                        .header("Authorization", AUTH_HEADER)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -70,28 +65,10 @@ class ManagedTradeControllerTest {
     @Test
     void returnsManagedTradeStatuses() throws Exception {
         LocalDate settlementDate = LocalDate.now().plusMonths(2);
-        given(managedTradeService.findRecentStatuses())
-                .willReturn(List.of(new ManagedTradeStatusResponse(
-                        1L,
-                        "export",
-                        "US",
-                        "USD",
-                        100000L,
-                        settlementDate,
-                        1480.9,
-                        1478.0,
-                        148090000,
-                        147800000,
-                        290000L,
-                        0.06,
-                        "stable",
-                        "안정",
-                        "현재는 설정한 기준 안에서 관리되고 있습니다.",
-                        0L,
-                        List.of("현재 환율과 목표환율 차이를 확인하세요.")
-                )));
+        given(managedTradeService.findRecentStatuses(AUTH_HEADER))
+                .willReturn(List.of(new ManagedTradeStatusResponse(1L, "export", "US", "USD", 100000L, settlementDate, 1480.9, 1478.0, 148090000, 147800000, 290000L, 0.06, "stable", "안정", "현재 설정 기준 안에서 관리되고 있습니다.", 0L, List.of("현재 환율과 목표환율 차이를 확인하세요."))));
 
-        mockMvc.perform(get("/api/trades/statuses"))
+        mockMvc.perform(get("/api/trades/statuses").header("Authorization", AUTH_HEADER))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].tradeId").value(1))
                 .andExpect(jsonPath("$[0].status").value("stable"))
@@ -99,6 +76,14 @@ class ManagedTradeControllerTest {
                 .andExpect(jsonPath("$[0].changeFromPreviousKrw").value(290000))
                 .andExpect(jsonPath("$[0].todayActions[0]").value("현재 환율과 목표환율 차이를 확인하세요."));
 
-        verify(managedTradeService).findRecentStatuses();
+        verify(managedTradeService).findRecentStatuses(AUTH_HEADER);
+    }
+
+    @Test
+    void deletesManagedTrade() throws Exception {
+        mockMvc.perform(delete("/api/trades/1").header("Authorization", AUTH_HEADER))
+                .andExpect(status().isOk());
+
+        verify(managedTradeService).delete(AUTH_HEADER, 1L);
     }
 }
