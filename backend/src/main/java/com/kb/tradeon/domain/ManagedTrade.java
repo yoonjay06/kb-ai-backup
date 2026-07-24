@@ -1,0 +1,72 @@
+package com.kb.tradeon.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "managed_trades")
+@Getter
+@NoArgsConstructor
+public class ManagedTrade {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "trade_type", nullable = false)
+    private String tradeType;
+
+    @Column(nullable = false)
+    private String country;
+
+    @Column(nullable = false)
+    private String currency;
+
+    @Column(name = "trade_amount", nullable = false)
+    private Long tradeAmount;
+
+    @Column(name = "settlement_date", nullable = false)
+    private LocalDate settlementDate;
+
+    @Column(name = "target_rate")
+    private Double targetRate;
+
+    @Column(name = "warning_rate")
+    private Double warningRate;
+
+    @Column(name = "loss_limit_krw")
+    private Long lossLimitKrw;
+
+    @Column(name = "created_at", nullable = false)
+    private LocalDateTime createdAt;
+
+    public ManagedTrade(
+            String tradeType,
+            String country,
+            String currency,
+            Long tradeAmount,
+            LocalDate settlementDate,
+            Double targetRate,
+            Double warningRate,
+            Long lossLimitKrw
+    ) {
+        this.tradeType = tradeType;
+        this.country = country;
+        this.currency = currency;
+        this.tradeAmount = tradeAmount;
+        this.settlementDate = settlementDate;
+        this.targetRate = targetRate;
+        this.warningRate = warningRate;
+        this.lossLimitKrw = lossLimitKrw;
+        this.createdAt = LocalDateTime.now();
+    }
+}

@@ -48,24 +48,17 @@ public class LlmClient {
     public LlmGenerationResult generateReport(String prompt, String fallbackReport) {
         if (apiKey == null || apiKey.isBlank()) {
             log.warn("Gemini API key is blank. using fallback report.");
-            return LlmGenerationResult.fallback(
-                    fallbackReport + "\n\n[LLM 보강 생략] GEMINI_API_KEY가 설정되어 있지 않습니다."
-            );
+            return LlmGenerationResult.fallback(fallbackReport);
         }
 
         try {
             return generateWithToolLoop(prompt);
         } catch (WebClientResponseException.TooManyRequests e) {
             log.warn("Gemini API rate limit exceeded. using fallback report.", e);
-            return LlmGenerationResult.fallback(
-                    fallbackReport + "\n\n[LLM 보강 생략] Gemini API 요청 한도를 초과했습니다."
-            );
+            return LlmGenerationResult.fallback(fallbackReport);
         } catch (Exception e) {
             log.warn("Gemini report generation failed. using fallback report. cause={}", failureCause(e), e);
-            return LlmGenerationResult.fallback(
-                    fallbackReport + "\n\n[LLM 보강 생략] Gemini API 호출에 실패해 기본 리포트로 전환했습니다. cause="
-                            + failureCause(e)
-            );
+            return LlmGenerationResult.fallback(fallbackReport);
         }
     }
 

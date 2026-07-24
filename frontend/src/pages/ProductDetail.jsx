@@ -18,19 +18,51 @@ export default function ProductDetail() {
 
     return (
         <Wrapper>
-            <BackButton onClick={() => navigate(-1)}>← 뒤로</BackButton>
+            <BackButton onClick={() => navigate(-1)}>이전으로</BackButton>
             <ProductName>{product.name}</ProductName>
             <Description>{product.description}</Description>
             <ConditionBox>
+                <ConditionLabel>신청 가능성</ConditionLabel>
+                <ConditionText>{product.application_likelihood ?? '거래 조건 확인 필요'}</ConditionText>
+            </ConditionBox>
+            {(product.eligibility_reasons ?? []).length > 0 && (
+                <ConditionBox>
+                    <ConditionLabel>판단 이유</ConditionLabel>
+                    <Checklist>
+                        {product.eligibility_reasons.map((item) => (
+                            <li key={item}>{item}</li>
+                        ))}
+                    </Checklist>
+                </ConditionBox>
+            )}
+            {(product.missing_conditions ?? []).length > 0 && (
+                <ConditionBox>
+                    <ConditionLabel>보완할 조건</ConditionLabel>
+                    <Checklist>
+                        {product.missing_conditions.map((item) => (
+                            <li key={item}>{item}</li>
+                        ))}
+                    </Checklist>
+                </ConditionBox>
+            )}
+            <ConditionBox>
                 <ConditionLabel>이용 조건</ConditionLabel>
                 <ConditionText>{product.eligible_note}</ConditionText>
+            </ConditionBox>
+            <ConditionBox>
+                <ConditionLabel>필요 서류</ConditionLabel>
+                <Checklist>
+                    {(product.document_checklist ?? []).map((item) => (
+                        <li key={item}>{item}</li>
+                    ))}
+                </Checklist>
             </ConditionBox>
         </Wrapper>
     );
 }
 
 const Wrapper = styled.div`
-    max-width: 480px;
+    max-width: 520px;
     margin: 0 auto;
     padding: 2rem;
     text-align: left;
@@ -66,11 +98,12 @@ const ConditionBox = styled.div`
     padding: 1rem 1.25rem;
     background: var(--bg-surface);
     border-radius: var(--radius-card);
+    margin-bottom: 0.75rem;
 `;
 
 const ConditionLabel = styled.p`
     font-size: 13px;
-    font-weight: 500;
+    font-weight: 600;
     color: var(--text-h);
     margin-bottom: 6px;
 `;
@@ -79,4 +112,12 @@ const ConditionText = styled.p`
     font-size: 13px;
     color: var(--text);
     line-height: 1.6;
+`;
+
+const Checklist = styled.ul`
+    margin: 0;
+    padding-left: 1rem;
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.7;
 `;

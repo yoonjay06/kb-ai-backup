@@ -13,7 +13,7 @@ public class VolatilityService {
 
     public double calculateAnnualizedVolatility(List<Double> dailyRates) {
         if (dailyRates == null || dailyRates.size() < 2) {
-            throw new IllegalArgumentException("변동성 계산에는 최소 2일 이상의 환율 데이터가 필요합니다.");
+            throw new IllegalArgumentException("변동성 계산에는 최소 2개 이상의 환율 데이터가 필요합니다.");
         }
 
         List<Double> dailyReturns = calculateDailyReturns(dailyRates);

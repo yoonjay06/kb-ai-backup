@@ -6,16 +6,33 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 
+import java.time.LocalDate;
+
 @Schema(description = "무역 환리스크 상담 요청")
 public record TradeRiskConsultRequest(
         @Schema(description = "거래 유형. export 또는 import", example = "export", allowableValues = {"export", "import"})
         @NotBlank(message = "tradeType은 필수입니다.")
-        @Pattern(regexp = "export|import", message = "tradeType은 export 또는 import만 허용됩니다.")
+        @Pattern(regexp = "export|import", message = "tradeType은 export 또는 import만 허용합니다.")
         String tradeType,
 
         @Schema(description = "거래 금액", example = "100000")
         @NotNull(message = "tradeAmount는 필수입니다.")
         @Positive(message = "tradeAmount는 0보다 커야 합니다.")
-        Long tradeAmount
+        Long tradeAmount,
+
+        @Schema(description = "결제 예정일", example = "2026-09-30")
+        LocalDate settlementDate,
+
+        @Schema(description = "계약서 보유 여부", example = "true")
+        Boolean hasContract,
+
+        @Schema(description = "신용장 보유 여부", example = "false")
+        Boolean hasLetterOfCredit,
+
+        @Schema(description = "결제 예정일 확정 여부", example = "true")
+        Boolean settlementDateConfirmed,
+
+        @Schema(description = "중소기업 여부", example = "true")
+        Boolean sme
 ) {
 }

@@ -24,6 +24,21 @@ public record TradeRiskConsultResponse(
         @Schema(description = "위험 등급", example = "중위험")
         String riskGrade,
 
+        @Schema(description = "1개월 예상 하단 환율", example = "1442.83")
+        double expectedRangeMin,
+
+        @Schema(description = "1개월 예상 상단 환율", example = "1518.97")
+        double expectedRangeMax,
+
+        @Schema(description = "예상 환리스크 노출액(KRW)", example = "3807000")
+        long estimatedExposureKrw,
+
+        @Schema(description = "권장 헤지 비율(%)", example = "50")
+        int recommendedHedgeRatioPct,
+
+        @Schema(description = "오늘 실행할 액션 목록")
+        List<String> actionItems,
+
         @Schema(description = "기본 추천 헤지 전략")
         List<String> recommendedStrategies,
 

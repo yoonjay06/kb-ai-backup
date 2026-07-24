@@ -24,8 +24,14 @@ class SwaggerDocumentationTest {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paths['/api/trade-risk-consult'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/trades'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/trades'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/trades/statuses'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/trades/{id}/status'].get").exists())
                 .andExpect(jsonPath("$.components.schemas.TradeRiskConsultRequest").exists())
                 .andExpect(jsonPath("$.components.schemas.TradeRiskConsultResponse").exists())
+                .andExpect(jsonPath("$.components.schemas.ManagedTradeRequest").exists())
+                .andExpect(jsonPath("$.components.schemas.ManagedTradeStatusResponse").exists())
                 .andExpect(jsonPath("$.components.schemas.ErrorResponse").exists());
     }
 }
