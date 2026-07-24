@@ -19,6 +19,36 @@ const INITIAL_FORM = {
     sme: true,
 };
 
+const CURRENCY_META = {
+    USD: {
+        country: 'US',
+        amountUnit: '달러',
+        amountCode: 'USD',
+        amountPlaceholder: '예: 100000',
+        targetRatePlaceholder: '예: 1480',
+        warningRatePlaceholder: '예: 수출 1450 / 수입 1510',
+        rateHelp: '1 USD당 원화 환율을 입력합니다.',
+    },
+    CNY: {
+        country: 'CN',
+        amountUnit: '위안',
+        amountCode: 'CNY',
+        amountPlaceholder: '예: 500000',
+        targetRatePlaceholder: '예: 205',
+        warningRatePlaceholder: '예: 수출 198 / 수입 212',
+        rateHelp: '1 CNY당 원화 환율을 입력합니다.',
+    },
+    JPY: {
+        country: 'JP',
+        amountUnit: '엔',
+        amountCode: 'JPY',
+        amountPlaceholder: '예: 8000000',
+        targetRatePlaceholder: '예: 9.8',
+        warningRatePlaceholder: '예: 수출 9.5 / 수입 10.1',
+        rateHelp: '1 JPY당 원화 환율을 입력합니다.',
+    },
+};
+
 function validate(formData) {
     const errors = {};
 
@@ -63,6 +93,8 @@ export default function InputForm() {
     const [tradeStatus, setTradeStatus] = useState('idle');
     const [submitStatus, setSubmitStatus] = useState('idle');
 
+    const currencyMeta = CURRENCY_META[formData.currency] ?? CURRENCY_META.USD;
+
     const loadTrades = () => {
         setTradeStatus('loading');
         fetchManagedTradeStatuses()
@@ -82,6 +114,11 @@ export default function InputForm() {
     const handleChange = (e) => {
         const { name, value, type, checked } = e.target;
         const nextFormData = { ...formData, [name]: type === 'checkbox' ? checked : value };
+
+        if (name === 'currency') {
+            nextFormData.country = CURRENCY_META[value]?.country ?? formData.country;
+        }
+
         setFormData(nextFormData);
 
         if (touched[name]) {
@@ -179,23 +216,27 @@ export default function InputForm() {
                 <Field>
                     <Label>결제통화</Label>
                     <Select name="currency" value={formData.currency} onChange={handleChange}>
-                        <option value="USD">USD</option>
-                        <option value="CNY">CNY</option>
-                        <option value="JPY">JPY</option>
+                        <option value="USD">USD - 미국 달러</option>
+                        <option value="CNY">CNY - 중국 위안</option>
+                        <option value="JPY">JPY - 일본 엔</option>
                     </Select>
                 </Field>
 
                 <Field>
                     <Label>거래금액</Label>
-                    <Input
-                        type="number"
-                        name="trade_amount"
-                        value={formData.trade_amount}
-                        onChange={handleChange}
-                        onBlur={handleBlur}
-                        placeholder="예: 100000"
-                        $hasError={!!errors.trade_amount}
-                    />
+                    <InputWithUnit>
+                        <Input
+                            type="number"
+                            name="trade_amount"
+                            value={formData.trade_amount}
+                            onChange={handleChange}
+                            onBlur={handleBlur}
+                            placeholder={currencyMeta.amountPlaceholder}
+                            $hasError={!!errors.trade_amount}
+                        />
+                        <UnitBadge>{currencyMeta.amountCode} · {currencyMeta.amountUnit}</UnitBadge>
+                    </InputWithUnit>
+                    <FieldHint>선택한 결제통화 기준 금액입니다.</FieldHint>
                     {errors.trade_amount && <ErrorText>{errors.trade_amount}</ErrorText>}
                 </Field>
 
@@ -214,17 +255,29 @@ export default function InputForm() {
 
                 <Field>
                     <Label>목표환율</Label>
-                    <Input type="number" name="target_rate" value={formData.target_rate} onChange={handleChange} placeholder="예: 1480" />
+                    <InputWithUnit>
+                        <Input type="number" name="target_rate" value={formData.target_rate} onChange={handleChange} placeholder={currencyMeta.targetRatePlaceholder} />
+                        <UnitBadge>KRW / 1 {formData.currency}</UnitBadge>
+                    </InputWithUnit>
+                    <FieldHint>{currencyMeta.rateHelp}</FieldHint>
                 </Field>
 
                 <Field>
                     <Label>주의환율</Label>
-                    <Input type="number" name="warning_rate" value={formData.warning_rate} onChange={handleChange} placeholder="예: 수출 1450 / 수입 1510" />
+                    <InputWithUnit>
+                        <Input type="number" name="warning_rate" value={formData.warning_rate} onChange={handleChange} placeholder={currencyMeta.warningRatePlaceholder} />
+                        <UnitBadge>KRW / 1 {formData.currency}</UnitBadge>
+                    </InputWithUnit>
+                    <FieldHint>수출은 기준 이하, 수입은 기준 이상이면 주의 구간으로 봅니다.</FieldHint>
                 </Field>
 
                 <Field>
                     <Label>손실한도</Label>
-                    <Input type="number" name="loss_limit_krw" value={formData.loss_limit_krw} onChange={handleChange} placeholder="예: 3000000" />
+                    <InputWithUnit>
+                        <Input type="number" name="loss_limit_krw" value={formData.loss_limit_krw} onChange={handleChange} placeholder="예: 3000000" />
+                        <UnitBadge>KRW · 원</UnitBadge>
+                    </InputWithUnit>
+                    <FieldHint>환율 변동으로 감내 가능한 최대 원화 손실액입니다.</FieldHint>
                 </Field>
 
                 <ChecklistBox>
@@ -415,6 +468,31 @@ const Select = styled.select`
     &:focus {
         border-color: var(--accent);
     }
+`;
+
+const InputWithUnit = styled.div`
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+`;
+
+const UnitBadge = styled.span`
+    min-width: 92px;
+    text-align: center;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-button);
+    padding: 10px 9px;
+    color: var(--text-h);
+    background: var(--bg-surface);
+    font-size: 12px;
+    white-space: nowrap;
+`;
+
+const FieldHint = styled.p`
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--text);
 `;
 
 const Input = styled.input`
