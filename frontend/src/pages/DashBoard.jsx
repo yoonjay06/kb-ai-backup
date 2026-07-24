@@ -159,6 +159,9 @@ export default function Dashboard() {
                         <Likelihood>{product.application_likelihood}</Likelihood>
                     </ProductTop>
                     <CardSub>{product.eligible_note}</CardSub>
+                    {product.missing_conditions.length > 0 && (
+                        <MissingText>보완 필요: {product.missing_conditions.join(', ')}</MissingText>
+                    )}
                     <ChecklistPreview>
                         {product.document_checklist.slice(0, 3).map((item) => (
                             <li key={item}>{item}</li>
@@ -409,6 +412,13 @@ const ChecklistPreview = styled.ul`
     margin: 8px 0 0;
     padding-left: 1rem;
     color: var(--text);
+    font-size: 12px;
+    line-height: 1.5;
+`;
+
+const MissingText = styled.p`
+    margin-top: 6px;
+    color: var(--warning-text);
     font-size: 12px;
     line-height: 1.5;
 `;

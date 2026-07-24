@@ -13,6 +13,10 @@ const INITIAL_FORM = {
     target_rate: '',
     warning_rate: '',
     loss_limit_krw: '',
+    has_contract: true,
+    has_letter_of_credit: false,
+    settlement_date_confirmed: true,
+    sme: true,
 };
 
 function validate(formData) {
@@ -76,8 +80,8 @@ export default function InputForm() {
     }, []);
 
     const handleChange = (e) => {
-        const { name, value } = e.target;
-        const nextFormData = { ...formData, [name]: value };
+        const { name, value, type, checked } = e.target;
+        const nextFormData = { ...formData, [name]: type === 'checkbox' ? checked : value };
         setFormData(nextFormData);
 
         if (touched[name]) {
@@ -222,6 +226,26 @@ export default function InputForm() {
                     <Label>손실한도</Label>
                     <Input type="number" name="loss_limit_krw" value={formData.loss_limit_krw} onChange={handleChange} placeholder="예: 3000000" />
                 </Field>
+
+                <ChecklistBox>
+                    <ChecklistTitle>상품 신청 조건</ChecklistTitle>
+                    <CheckboxLabel>
+                        <input type="checkbox" name="has_contract" checked={formData.has_contract} onChange={handleChange} />
+                        계약서 보유
+                    </CheckboxLabel>
+                    <CheckboxLabel>
+                        <input type="checkbox" name="has_letter_of_credit" checked={formData.has_letter_of_credit} onChange={handleChange} />
+                        신용장 보유
+                    </CheckboxLabel>
+                    <CheckboxLabel>
+                        <input type="checkbox" name="settlement_date_confirmed" checked={formData.settlement_date_confirmed} onChange={handleChange} />
+                        결제 예정일 확정
+                    </CheckboxLabel>
+                    <CheckboxLabel>
+                        <input type="checkbox" name="sme" checked={formData.sme} onChange={handleChange} />
+                        중소기업
+                    </CheckboxLabel>
+                </ChecklistBox>
 
                 {errors.submit && <ErrorText>{errors.submit}</ErrorText>}
                 <SubmitButton type="submit" disabled={submitStatus === 'loading'}>
@@ -406,6 +430,40 @@ const ErrorText = styled.p`
     font-size: 12px;
     color: var(--danger-text);
     margin-top: 6px;
+`;
+
+const ChecklistBox = styled.div`
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    padding: 1rem;
+    margin-bottom: 1rem;
+    background: var(--bg-surface);
+`;
+
+const ChecklistTitle = styled.p`
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-h);
+    margin-bottom: 0.75rem;
+`;
+
+const CheckboxLabel = styled.label`
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text-h);
+    margin-bottom: 8px;
+
+    input {
+        width: 15px;
+        height: 15px;
+        accent-color: var(--accent);
+    }
+
+    &:last-child {
+        margin-bottom: 0;
+    }
 `;
 
 const SubmitButton = styled.button`

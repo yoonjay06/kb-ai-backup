@@ -25,6 +25,26 @@ export default function ProductDetail() {
                 <ConditionLabel>신청 가능성</ConditionLabel>
                 <ConditionText>{product.application_likelihood ?? '거래 조건 확인 필요'}</ConditionText>
             </ConditionBox>
+            {(product.eligibility_reasons ?? []).length > 0 && (
+                <ConditionBox>
+                    <ConditionLabel>판단 이유</ConditionLabel>
+                    <Checklist>
+                        {product.eligibility_reasons.map((item) => (
+                            <li key={item}>{item}</li>
+                        ))}
+                    </Checklist>
+                </ConditionBox>
+            )}
+            {(product.missing_conditions ?? []).length > 0 && (
+                <ConditionBox>
+                    <ConditionLabel>보완할 조건</ConditionLabel>
+                    <Checklist>
+                        {product.missing_conditions.map((item) => (
+                            <li key={item}>{item}</li>
+                        ))}
+                    </Checklist>
+                </ConditionBox>
+            )}
             <ConditionBox>
                 <ConditionLabel>이용 조건</ConditionLabel>
                 <ConditionText>{product.eligible_note}</ConditionText>

@@ -3,6 +3,7 @@ package com.kb.tradeon.dto;
 import com.kb.tradeon.domain.TradeFinanceProduct;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Schema(description = "추천 무역금융상품 응답")
@@ -22,33 +23,96 @@ public record ProductRecommendationResponse(
         @Schema(description = "상품 설명", example = "수출대금을 결제일 이전에 미리 현금화하는 상품")
         String description,
 
-        @Schema(description = "신청 가능성", example = "조건 확인 필요")
+        @Schema(description = "신청 가능성", example = "신청 가능성 높음")
         String applicationLikelihood,
+
+        @Schema(description = "신청 가능성 판단 이유")
+        List<String> eligibilityReasons,
+
+        @Schema(description = "부족한 조건")
+        List<String> missingConditions,
 
         @Schema(description = "필요 서류 체크리스트")
         List<String> documentChecklist
 ) {
     public static ProductRecommendationResponse from(TradeFinanceProduct product) {
+        return from(product, ProductEligibilityCriteria.defaultCriteria());
+    }
+
+    public static ProductRecommendationResponse from(TradeFinanceProduct product, ProductEligibilityCriteria criteria) {
+        EligibilityDecision decision = decide(product, criteria);
         return new ProductRecommendationResponse(
                 product.getId(),
                 product.getName(),
                 product.getTradeType(),
                 product.getEligibilityNote(),
                 product.getDescription(),
-                applicationLikelihood(product),
+                decision.label(),
+                decision.reasons(),
+                decision.missingConditions(),
                 documentChecklist(product)
         );
     }
 
-    private static String applicationLikelihood(TradeFinanceProduct product) {
+    private static EligibilityDecision decide(TradeFinanceProduct product, ProductEligibilityCriteria criteria) {
         String name = product.getName();
-        if (name.contains("환변동보험") || name.contains("무역금융대출")) {
-            return "신청 가능성 높음";
+        List<String> reasons = new ArrayList<>();
+        List<String> missing = new ArrayList<>();
+
+        if (criteria.isContractReady()) {
+            reasons.add("계약서를 보유하고 있어 기본 거래 증빙이 가능합니다.");
+        } else {
+            missing.add("수출입계약서");
         }
-        if (name.contains("수출환어음") || name.contains("단기수출보험")) {
-            return "서류 확인 필요";
+
+        if (name.contains("수출환어음매입")) {
+            if (criteria.isLetterOfCreditReady()) {
+                reasons.add("신용장을 보유하고 있어 매입 심사에 유리합니다.");
+            } else if (!criteria.isContractReady()) {
+                missing.add("수출신용장 또는 수출계약서");
+            }
+            if (!criteria.isSettlementDateConfirmed()) {
+                missing.add("대금 수령 예정일 확정");
+            }
+        } else if (name.contains("환변동보험")) {
+            if (criteria.isSme()) {
+                reasons.add("중소기업 조건에 해당해 정책성 상품 검토에 적합합니다.");
+            }
+            if (!criteria.isSettlementDateConfirmed()) {
+                missing.add("결제 예정일 확정");
+            }
+        } else if (name.contains("무역금융대출")) {
+            if (!criteria.isSme()) {
+                missing.add("중소기업 여부 확인");
+            }
+            if (!criteria.isSettlementDateConfirmed()) {
+                missing.add("결제 예정일 확정");
+            }
+        } else if (name.contains("수입신용장")) {
+            if (!criteria.isContractReady()) {
+                missing.add("수입계약서");
+            }
+            if (!criteria.isSettlementDateConfirmed()) {
+                missing.add("선적/결제 조건 확정");
+            }
+        } else if (name.contains("단기수출보험")) {
+            if (criteria.daysUntilSettlementOrDefault() > 730) {
+                missing.add("결제기간 2년 이내 조건");
+            }
+            if (!criteria.isContractReady()) {
+                missing.add("수출계약서");
+            }
         }
-        return "거래 조건 확인 필요";
+
+        List<String> distinctMissing = missing.stream().distinct().toList();
+        if (distinctMissing.isEmpty()) {
+            reasons.add("현재 입력 조건 기준으로 우선 상담 대상입니다.");
+            return new EligibilityDecision("신청 가능성 높음", reasons, List.of());
+        }
+        if (distinctMissing.size() <= 2) {
+            return new EligibilityDecision("조건 추가 필요", reasons, distinctMissing);
+        }
+        return new EligibilityDecision("현재 정보 부족", reasons, distinctMissing);
     }
 
     private static List<String> documentChecklist(TradeFinanceProduct product) {
@@ -66,5 +130,8 @@ public record ProductRecommendationResponse(
             return List.of("수출계약서", "수입자 정보", "결제조건 확인자료", "사업자등록증");
         }
         return List.of("사업자등록증", "수출입계약서", "매출 또는 재무자료", "결제 예정일 자료");
+    }
+
+    private record EligibilityDecision(String label, List<String> reasons, List<String> missingConditions) {
     }
 }

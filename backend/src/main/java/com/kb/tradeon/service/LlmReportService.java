@@ -6,6 +6,8 @@ import com.kb.tradeon.client.LlmClient.LlmGenerationResult;
 import com.kb.tradeon.domain.ConsultHistory;
 import com.kb.tradeon.domain.TradeFinanceProduct;
 import com.kb.tradeon.dto.ProductRecommendationResponse;
+import com.kb.tradeon.dto.ProductEligibilityCriteria;
+import com.kb.tradeon.dto.TradeRiskConsultRequest;
 import com.kb.tradeon.dto.TradeRiskConsultResponse;
 import com.kb.tradeon.repository.ConsultHistoryRepository;
 import org.slf4j.Logger;
@@ -43,6 +45,21 @@ public class LlmReportService {
     }
 
     public TradeRiskConsultResponse generateReport(String tradeType, long tradeAmount) {
+        return generateReport(tradeType, tradeAmount, ProductEligibilityCriteria.defaultCriteria());
+    }
+
+    public TradeRiskConsultResponse generateReport(TradeRiskConsultRequest request) {
+        ProductEligibilityCriteria criteria = ProductEligibilityCriteria.from(
+                request.hasContract(),
+                request.hasLetterOfCredit(),
+                request.settlementDateConfirmed(),
+                request.sme(),
+                request.settlementDate()
+        );
+        return generateReport(request.tradeType(), request.tradeAmount(), criteria);
+    }
+
+    public TradeRiskConsultResponse generateReport(String tradeType, long tradeAmount, ProductEligibilityCriteria criteria) {
         log.info("trade risk consult started. tradeType={}, tradeAmount={}", tradeType, tradeAmount);
 
         List<Double> rates = ecosClient.fetchRecentDailyRates(60);
@@ -86,7 +103,7 @@ public class LlmReportService {
 
         LlmGenerationResult llmResult = llmClient.generateReport(prompt, fallbackReport);
         List<ProductRecommendationResponse> productResponses = products.stream()
-                .map(ProductRecommendationResponse::from)
+                .map(product -> ProductRecommendationResponse.from(product, criteria))
                 .toList();
 
         ConsultHistory history = consultHistoryRepository.save(new ConsultHistory(

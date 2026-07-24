@@ -4,10 +4,10 @@ import com.kb.tradeon.dto.ErrorResponse;
 import com.kb.tradeon.dto.TradeRiskConsultRequest;
 import com.kb.tradeon.dto.TradeRiskConsultResponse;
 import com.kb.tradeon.service.LlmReportService;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,7 +30,7 @@ public class TradeRiskConsultController {
 
     @Operation(
             summary = "무역 환리스크 상담",
-            description = "환율 수집, 변동성 계산, 기본 상품 매칭, LLM 리포트 생성 후 상담이력을 저장합니다."
+            description = "환율 수집, 변동성 계산, 상품 매칭, 신청 가능성 판단, LLM 리포트 생성을 수행하고 상담 이력을 저장합니다."
     )
     @ApiResponses({
             @ApiResponse(
@@ -62,6 +62,6 @@ public class TradeRiskConsultController {
     })
     @PostMapping("/trade-risk-consult")
     public TradeRiskConsultResponse consult(@Valid @RequestBody TradeRiskConsultRequest request) {
-        return llmReportService.generateReport(request.tradeType(), request.tradeAmount());
+        return llmReportService.generateReport(request);
     }
 }

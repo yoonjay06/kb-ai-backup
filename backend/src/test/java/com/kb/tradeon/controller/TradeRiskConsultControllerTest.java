@@ -1,5 +1,7 @@
 package com.kb.tradeon.controller;
 
+import com.kb.tradeon.dto.ProductRecommendationResponse;
+import com.kb.tradeon.dto.TradeRiskConsultRequest;
 import com.kb.tradeon.dto.TradeRiskConsultResponse;
 import com.kb.tradeon.service.LlmReportService;
 import org.junit.jupiter.api.Test;
@@ -12,7 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 
 import static org.hamcrest.Matchers.hasSize;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -31,7 +33,7 @@ class TradeRiskConsultControllerTest {
 
     @Test
     void consultReturnsTradeRiskReport() throws Exception {
-        given(llmReportService.generateReport("export", 100000L))
+        given(llmReportService.generateReport(any(TradeRiskConsultRequest.class)))
                 .willReturn(new TradeRiskConsultResponse(
                         1L,
                         "export",
@@ -45,7 +47,17 @@ class TradeRiskConsultControllerTest {
                         40,
                         List.of("선물환 만기일 확인"),
                         List.of("선물환 견적 확인"),
-                        List.of(),
+                        List.of(new ProductRecommendationResponse(
+                                1L,
+                                "환변동보험",
+                                "both",
+                                "수출입 계약과 외화 결제 예정 금액이 있는 기업 대상",
+                                "환율 변동 손실을 보험으로 보전하는 상품",
+                                "신청 가능성 높음",
+                                List.of("계약서를 보유하고 있어 기본 거래 증빙이 가능합니다."),
+                                List.of(),
+                                List.of("수출입계약서", "사업자등록증")
+                        )),
                         false,
                         List.of("simulate_hedge_scenarios"),
                         "상담 리포트"
@@ -56,7 +68,12 @@ class TradeRiskConsultControllerTest {
                         .content("""
                                 {
                                   "tradeType": "export",
-                                  "tradeAmount": 100000
+                                  "tradeAmount": 100000,
+                                  "settlementDate": "2026-09-30",
+                                  "hasContract": true,
+                                  "hasLetterOfCredit": false,
+                                  "settlementDateConfirmed": true,
+                                  "sme": true
                                 }
                                 """))
                 .andExpect(status().isOk())
@@ -67,11 +84,13 @@ class TradeRiskConsultControllerTest {
                 .andExpect(jsonPath("$.estimatedExposureKrw").value(3807000))
                 .andExpect(jsonPath("$.recommendedHedgeRatioPct").value(40))
                 .andExpect(jsonPath("$.actionItems[0]").value("선물환 만기일 확인"))
+                .andExpect(jsonPath("$.recommendedProducts[0].applicationLikelihood").value("신청 가능성 높음"))
+                .andExpect(jsonPath("$.recommendedProducts[0].documentChecklist[0]").value("수출입계약서"))
                 .andExpect(jsonPath("$.llmFallback").value(false))
                 .andExpect(jsonPath("$.llmToolCalls[0]").value("simulate_hedge_scenarios"))
                 .andExpect(jsonPath("$.report").value("상담 리포트"));
 
-        verify(llmReportService).generateReport(eq("export"), eq(100000L));
+        verify(llmReportService).generateReport(any(TradeRiskConsultRequest.class));
     }
 
     @Test

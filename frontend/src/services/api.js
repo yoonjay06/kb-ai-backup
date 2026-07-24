@@ -4,6 +4,11 @@ export async function fetchTradeRiskConsult(formData) {
     const payload = {
         tradeType: formData.tradeType ?? formData.trade_type,
         tradeAmount: Number(formData.tradeAmount ?? formData.trade_amount),
+        settlementDate: formData.settlementDate ?? formData.settlement_date,
+        hasContract: Boolean(formData.hasContract ?? formData.has_contract),
+        hasLetterOfCredit: Boolean(formData.hasLetterOfCredit ?? formData.has_letter_of_credit),
+        settlementDateConfirmed: Boolean(formData.settlementDateConfirmed ?? formData.settlement_date_confirmed),
+        sme: Boolean(formData.sme),
     };
 
     const response = await fetch(`${API_BASE_URL}/api/trade-risk-consult`, {
@@ -92,6 +97,8 @@ function mapTradeRiskResponse(result) {
             eligible_note: product.eligibilityNote,
             description: product.description,
             application_likelihood: product.applicationLikelihood,
+            eligibility_reasons: product.eligibilityReasons ?? [],
+            missing_conditions: product.missingConditions ?? [],
             document_checklist: product.documentChecklist ?? [],
         })),
         summary_report: result.report,

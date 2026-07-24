@@ -18,6 +18,8 @@ export const mockTradeRiskResponse = {
       eligible_note: '수출신용장 또는 수출계약서 보유 시 이용 가능',
       description: '수출대금을 결제일 이전에 미리 현금화하는 상품',
       application_likelihood: '서류 확인 필요',
+      eligibility_reasons: ['계약서를 보유하고 있어 기본 거래 증빙이 가능합니다.'],
+      missing_conditions: ['수출신용장 또는 수출계약서'],
       document_checklist: ['수출신용장 또는 수출계약서', '상업송장', '선하증권'],
     },
     {
@@ -25,6 +27,8 @@ export const mockTradeRiskResponse = {
       eligible_note: '수출입 계약과 외화 결제 예정 금액이 있는 기업 대상',
       description: '환율 변동 손실을 보험으로 보전하는 상품',
       application_likelihood: '신청 가능성 높음',
+      eligibility_reasons: ['중소기업 조건에 해당해 정책성 상품 검토에 적합합니다.'],
+      missing_conditions: [],
       document_checklist: ['수출입계약서', '사업자등록증', '결제 예정일 자료'],
     },
   ],

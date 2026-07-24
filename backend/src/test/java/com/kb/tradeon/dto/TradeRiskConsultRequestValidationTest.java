@@ -12,7 +12,7 @@ class TradeRiskConsultRequestValidationTest {
 
     @Test
     void validatesTradeRiskConsultRequest() {
-        TradeRiskConsultRequest request = new TradeRiskConsultRequest("domestic", 0L);
+        TradeRiskConsultRequest request = new TradeRiskConsultRequest("domestic", 0L, null, null, null, null, null);
 
         assertThat(validator.validate(request))
                 .extracting(error -> error.getPropertyPath().toString())
@@ -21,7 +21,7 @@ class TradeRiskConsultRequestValidationTest {
 
     @Test
     void acceptsValidTradeRiskConsultRequest() {
-        TradeRiskConsultRequest request = new TradeRiskConsultRequest("export", 100000L);
+        TradeRiskConsultRequest request = new TradeRiskConsultRequest("export", 100000L, null, null, null, null, null);
 
         assertThat(validator.validate(request)).isEmpty();
     }
