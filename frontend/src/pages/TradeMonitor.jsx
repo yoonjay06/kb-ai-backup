@@ -97,7 +97,7 @@ export default function TradeMonitor() {
                 </div>
                 <ButtonGroup>
                     <OutlineButton type="button" onClick={loadTrades}>새로고침</OutlineButton>
-                    <PrimaryButton type="button" onClick={() => navigate('/')}>거래 등록</PrimaryButton>
+                    <PrimaryButton type="button" onClick={() => navigate('/new')}>거래 등록</PrimaryButton>
                 </ButtonGroup>
             </HeaderRow>
 

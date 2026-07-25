@@ -1,4 +1,5 @@
 // src/components/Layout/Header.jsx
+import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import LogoMark from '../LogoMark';
@@ -6,7 +7,6 @@ import { clearStoredAuth, getStoredAuth } from '../../services/api';
 
 const NAV_ITEMS = [
     { label: '홈', to: '/' },
-    { label: '내 거래', to: '/trades' },
     { label: '상품안내', to: '/products' },
 ];
 
@@ -14,8 +14,10 @@ export default function Header() {
     const location = useLocation();
     const navigate = useNavigate();
     const auth = getStoredAuth();
+    const [menuOpen, setMenuOpen] = useState(false);
 
     const handleLogout = () => {
+        setMenuOpen(false);
         clearStoredAuth();
         navigate('/login');
     };
@@ -29,17 +31,34 @@ export default function Header() {
                 </Brand>
                 <Nav>
                     {NAV_ITEMS.map((item) => (
-                        <NavLink key={item.to} to={item.to} $active={location.pathname === item.to || (item.to !== '/' && location.pathname.startsWith(item.to))}>
+                        <NavLink key={item.to} to={item.to} $active={location.pathname === item.to}>
                             {item.label}
                         </NavLink>
                     ))}
+
                     {auth ? (
-                        <>
-                            <UserText>{auth.role === 'ADMIN' ? '관리자' : auth.displayName}</UserText>
-                            <AuthButton type="button" onClick={handleLogout}>로그아웃</AuthButton>
-                        </>
+                        <ProfileWrapper>
+                            <ProfileButton type="button" onClick={() => setMenuOpen((open) => !open)}>
+                                프로필
+                            </ProfileButton>
+                            {menuOpen && (
+                                <Dropdown>
+                                    <DropdownName>
+                                        {auth.role === 'ADMIN' ? '관리자' : auth.displayName}님
+                                    </DropdownName>
+                                    <DropdownButton type="button" onClick={handleLogout}>
+                                        로그아웃
+                                    </DropdownButton>
+                                </Dropdown>
+                            )}
+                        </ProfileWrapper>
                     ) : (
-                        <NavLink to="/login" $active={location.pathname === '/login' || location.pathname === '/register'}>로그인</NavLink>
+                        <NavLink
+                            to="/login"
+                            $active={location.pathname === '/login' || location.pathname === '/register'}
+                        >
+                            로그인
+                        </NavLink>
                     )}
                 </Nav>
             </Inner>
@@ -98,35 +117,59 @@ const NavLink = styled(Link)`
     padding-bottom: 2px;
 `;
 
-const UserText = styled.span`
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 26px;
-    box-sizing: border-box;
-    font-size: 12px;
-    color: var(--text-h);
-    white-space: nowrap;
-    border-bottom: 2px solid transparent;
-    padding-bottom: 2px;
+const ProfileWrapper = styled.div`
+    position: relative;
 `;
 
-const AuthButton = styled.button`
+const ProfileButton = styled.button`
     display: inline-flex;
     align-items: center;
     justify-content: center;
     height: 26px;
-    box-sizing: border-box;
-    border: none;
-    border-bottom: 2px solid transparent;
-    background: none;
-    color: var(--text);
-    cursor: pointer;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--text-h);
     font-size: 12px;
-    padding: 0 0 2px;
-    white-space: nowrap;
+    cursor: pointer;
 
     &:hover {
-        color: var(--text-h);
+        border-color: var(--accent);
+    }
+`;
+
+const Dropdown = styled.div`
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    min-width: 140px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    padding: 0.75rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    z-index: 20;
+`;
+
+const DropdownName = styled.p`
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-h);
+    margin-bottom: 8px;
+`;
+
+const DropdownButton = styled.button`
+    width: 100%;
+    text-align: left;
+    border: none;
+    background: none;
+    color: var(--text);
+    font-size: 12px;
+    padding: 6px 0;
+    cursor: pointer;
+
+    &:hover {
+        color: var(--danger-text);
     }
 `;
