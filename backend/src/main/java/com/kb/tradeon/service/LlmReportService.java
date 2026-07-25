@@ -5,6 +5,7 @@ import com.kb.tradeon.client.LlmClient;
 import com.kb.tradeon.client.LlmClient.LlmGenerationResult;
 import com.kb.tradeon.domain.ConsultHistory;
 import com.kb.tradeon.domain.TradeFinanceProduct;
+import com.kb.tradeon.dto.HedgeScenarioResponse;
 import com.kb.tradeon.dto.ProductRecommendationResponse;
 import com.kb.tradeon.dto.ProductEligibilityCriteria;
 import com.kb.tradeon.dto.TradeRiskConsultRequest;
@@ -14,6 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -155,6 +157,7 @@ public class LlmReportService {
                 strategies,
                 productResponses,
                 llmResult.fallback(),
+                buildHedgeScenarios(tradeAmount, rangeOffset),
                 llmResult.toolCalls(),
                 llmResult.text()
         );
@@ -293,4 +296,30 @@ public class LlmReportService {
     private double round(double value) {
         return Math.round(value * 100.0) / 100.0;
     }
+
+    private List<HedgeScenarioResponse> buildHedgeScenarios(long tradeAmount, double rangeOffset) {
+        List<HedgeScenarioResponse> scenarios = new ArrayList<>();
+        int[] ratios = {0, 30, 50};
+
+        for (int ratio : ratios) {
+            double exposureFactor = 1 - (ratio / 100.0);
+            long worst = Math.round(-tradeAmount * rangeOffset * exposureFactor);
+            long best = Math.round(tradeAmount * rangeOffset * exposureFactor);
+            String label = ratio == 0 ? "무헤지" : ratio + "% 선물환";
+            String note = ratio == 0
+                    ? "헤지 없이 환율 변동에 전액 노출됩니다."
+                    : "거래금액의 " + ratio + "%를 선물환으로 고정해 노출을 줄입니다.";
+            scenarios.add(new HedgeScenarioResponse(label, ratio, worst, best, note));
+        }
+
+        scenarios.add(new HedgeScenarioResponse(
+                "환변동보험",
+                null,
+                null,
+                null,
+                "보험 가입 시 손실이 일정 수준 이하로 제한됩니다. 실제 보험료와 보장한도는 상품 약관에 따라 다르니 별도 확인이 필요합니다."
+        ));
+
+        return scenarios;
+    }   
 }

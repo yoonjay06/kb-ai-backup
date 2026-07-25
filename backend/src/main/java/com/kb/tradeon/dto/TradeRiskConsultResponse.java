@@ -54,6 +54,9 @@ public record TradeRiskConsultResponse(
         @Schema(description = "LLM fallback 사용 여부", example = "false")
         boolean llmFallback,
 
+        @Schema(description = "헤지 비율별 손익 시나리오 비교")
+        List<HedgeScenarioResponse> hedgeScenarios,
+
         @Schema(description = "LLM이 호출한 도구 목록")
         List<String> llmToolCalls,
 
