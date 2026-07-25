@@ -1,6 +1,7 @@
 // src/App.jsx
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout/Layout';
+import MainHome from './pages/MainHome';
 import InputForm from './pages/InputForm';
 import Dashboard from './pages/Dashboard';
 import ProductDetail from './pages/ProductDetail';
@@ -13,7 +14,8 @@ function App() {
         <BrowserRouter>
             <Routes>
                 <Route element={<Layout />}>
-                    <Route path="/" element={<InputForm />} />
+                    <Route path="/" element={<MainHome />} />
+                    <Route path="/new" element={<InputForm />} />
                     <Route path="/dashboard" element={<Dashboard />} />
                     <Route path="/trades" element={<TradeMonitor />} />
                     <Route path="/products" element={<ProductsOverview />} />

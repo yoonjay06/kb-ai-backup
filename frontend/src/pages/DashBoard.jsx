@@ -99,7 +99,7 @@ export default function Dashboard() {
                     <ErrorText>{errorMessage}</ErrorText>
                     <ButtonRow>
                         <OutlineButton onClick={loadData}>다시 시도</OutlineButton>
-                        <OutlineButton onClick={() => navigate('/')}>조건 다시 입력</OutlineButton>
+                        <OutlineButton onClick={() => navigate('/new')}>조건 다시 입력</OutlineButton>
                     </ButtonRow>
                 </ErrorBox>
             </Wrapper>
