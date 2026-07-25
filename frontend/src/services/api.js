@@ -38,7 +38,7 @@ export async function login(payload) {
     });
 
     if (!response.ok) {
-        throw await parseError(response, '\uB85C\uADF8\uC778\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.');
+        throw await parseError(response, '로그인에 실패했습니다.');
     }
 
     const auth = await response.json();
@@ -54,7 +54,7 @@ export async function register(payload) {
     });
 
     if (!response.ok) {
-        throw await parseError(response, '\uD68C\uC6D0\uAC00\uC785\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.');
+        throw await parseError(response, '회원가입에 실패했습니다.');
     }
 
     const auth = await response.json();
@@ -118,7 +118,7 @@ export async function fetchManagedTradeStatuses() {
     const response = await fetch(`${API_BASE_URL}/api/trades/statuses`, { headers: authHeaders() });
     if (!response.ok) {
         const errorBody = await response.json().catch(() => null);
-        throw new Error(errorBody?.message ?? '\uAC70\uB798 \uD604\uD669 \uC870\uD68C\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.');
+        throw new Error(errorBody?.message ?? '거래 현황 조회에 실패했습니다.');
     }
     return response.json();
 }
@@ -127,7 +127,7 @@ export async function fetchManagedTradeStatus(tradeId) {
     const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}/status`, { headers: authHeaders() });
     if (!response.ok) {
         const errorBody = await response.json().catch(() => null);
-        throw new Error(errorBody?.message ?? '\uAC70\uB798 \uC0C1\uD0DC \uC870\uD68C\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.');
+        throw new Error(errorBody?.message ?? '거래 상태 조회에 실패했습니다.');
     }
     return response.json();
 }
@@ -140,7 +140,7 @@ export async function deleteManagedTrade(tradeId) {
 
     if (!response.ok) {
         const errorBody = await response.json().catch(() => null);
-        throw new Error(errorBody?.message ?? '\uAC70\uB798 \uC0AD\uC81C\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.');
+        throw new Error(errorBody?.message ?? '거래 삭제에 실패했습니다.');
     }
 }
 
@@ -189,6 +189,14 @@ function mapTradeRiskResponse(result) {
             eligibility_reasons: product.eligibilityReasons ?? [],
             missing_conditions: product.missingConditions ?? [],
             document_checklist: product.documentChecklist ?? [],
+        })),
+        // ⚠️ 여기가 빠져있던 부분 — 헤지 시나리오 비교 매핑 추가
+        hedge_scenarios: (result.hedgeScenarios ?? []).map((s) => ({
+            label: s.label,
+            hedge_ratio_pct: s.hedgeRatioPct,
+            worst_case_krw: s.worstCaseKrw,
+            best_case_krw: s.bestCaseKrw,
+            note: s.note,
         })),
         summary_report: result.report,
         raw: result,

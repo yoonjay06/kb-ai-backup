@@ -117,18 +117,19 @@ export default function Dashboard() {
         action_items,
     } = data;
 
-    const riskClassMap = { '\uC800\uC704\uD5D8': 'low', '\uC911\uC704\uD5D8': 'medium', '\uACE0\uC704\uD5D8': 'high', stable: 'low', caution: 'medium', risk: 'high' };
+    const riskClassMap = { '저위험': 'low', '중위험': 'medium', '고위험': 'high', stable: 'low', caution: 'medium', risk: 'high' };
     const displayedStatusLabel = managedStatus?.statusLabel ?? volatility_analysis.risk_grade;
     const riskLevel = riskClassMap[managedStatus?.status ?? volatility_analysis.risk_grade] || 'medium';
     const chartLineColor = isDark ? '#f3f4f6' : '#1A1A1A';
     const chartTickColor = isDark ? '#6b7280' : '#999';
     const displayCurrency = volatility_analysis.currency ?? inputData?.currency ?? 'USD';
     const tradeAmount = inputData?.trade_amount ?? inputData?.tradeAmount ?? 0;
-    const trendData = rate_trend?.length ? rate_trend : [{ date: '\uD604\uC7AC', rate: volatility_analysis.current_rate }];
+    const trendData = rate_trend?.length ? rate_trend : [{ date: '현재', rate: volatility_analysis.current_rate }];
     const displayedActions = managedStatus?.todayActions?.length ? managedStatus.todayActions : action_items;
     const displayedExposure = managedStatus?.estimatedLossKrw ?? risk_exposure.amount_krw;
     const displayedCurrentRate = managedStatus?.currentRate ?? volatility_analysis.current_rate;
     const displayProducts = matched_products.map(enrichProduct);
+    const hedgeScenarios = data.hedge_scenarios ?? [];
 
     return (
         <Wrapper>
@@ -151,7 +152,7 @@ export default function Dashboard() {
                 </DecisionTop>
                 <DecisionText>
                     {managedStatus?.message ??
-                        ('\uD604\uC7AC ' + displayCurrency + '/KRW \uD658\uC728\uC740 ' + Number(displayedCurrentRate).toLocaleString() + '\uC6D0\uC774\uACE0 \uC608\uC0C1 \uB178\uCD9C\uC561\uC740 \uC57D ' + formatKrw(displayedExposure) + '\uC785\uB2C8\uB2E4.')}
+                        ('현재 ' + displayCurrency + '/KRW 환율은 ' + Number(displayedCurrentRate).toLocaleString() + '원이고 예상 노출액은 약 ' + formatKrw(displayedExposure) + '입니다.')}
                 </DecisionText>
             </DecisionPanel>
 
@@ -206,6 +207,26 @@ export default function Dashboard() {
                 </StrategyList>
             </Card>
 
+            {hedgeScenarios.length > 0 && (
+                <>
+                    <SectionTitle>헤지 시나리오 비교</SectionTitle>
+                    <Card>
+                        {hedgeScenarios.map((s) => (
+                            <ScenarioRow key={s.label}>
+                                <ScenarioLabel>{s.label}</ScenarioLabel>
+                                {s.worst_case_krw != null ? (
+                                    <ScenarioRange>
+                                        {s.worst_case_krw.toLocaleString()}원 ~ +{s.best_case_krw.toLocaleString()}원
+                                    </ScenarioRange>
+                                ) : (
+                                    <ScenarioNote>{s.note}</ScenarioNote>
+                                )}
+                            </ScenarioRow>
+                        ))}
+                    </Card>
+                </>
+            )}
+
             <SectionTitle>신청 가능성 기준 추천 상품</SectionTitle>
             {displayProducts.map((product) => (
                 <ProductCard key={product.name} onClick={() => navigate(productDetailPath(product), { state: product })}>
@@ -254,7 +275,6 @@ const Spinner = styled.div`
     border-top-color: var(--accent);
     border-radius: 50%;
     animation: spin 0.8s linear infinite;
-    margin-bottom: 16px;
 
     @keyframes spin {
         to { transform: rotate(360deg); }
@@ -504,4 +524,31 @@ const ReportText = styled.div`
         display: block;
         color: var(--text-h);
     }
+`;
+
+const ScenarioRow = styled.div`
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    &:last-child { border-bottom: none; }
+`;
+
+const ScenarioLabel = styled.span`
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-h);
+`;
+
+const ScenarioRange = styled.span`
+    font-size: 13px;
+    color: var(--text);
+`;
+
+const ScenarioNote = styled.span`
+    font-size: 12px;
+    color: var(--text);
+    text-align: right;
+    max-width: 60%;
 `;
