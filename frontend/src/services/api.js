@@ -144,6 +144,41 @@ export async function deleteManagedTrade(tradeId) {
     }
 }
 
+export async function fetchManagedTradeHistory(tradeId) {
+    const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}/history`, { headers: authHeaders() });
+    if (!response.ok) {
+        throw await parseError(response, '손익 변화 기록 조회에 실패했습니다.');
+    }
+    return response.json();
+}
+
+export async function fetchTradeAlerts() {
+    const response = await fetch(`${API_BASE_URL}/api/trades/alerts`, { headers: authHeaders() });
+    if (!response.ok) {
+        throw await parseError(response, '알림 조회에 실패했습니다.');
+    }
+    return response.json();
+}
+
+export async function markTradeAlertRead(alertId) {
+    const response = await fetch(`${API_BASE_URL}/api/trades/alerts/${alertId}/read`, {
+        method: 'POST',
+        headers: authHeaders(),
+    });
+    if (!response.ok) {
+        throw await parseError(response, '알림 읽음 처리에 실패했습니다.');
+    }
+    return response.json();
+}
+
+export async function refreshManagedTradeStatuses() {
+    const response = await fetch(`${API_BASE_URL}/api/trades/refresh-statuses`, { method: 'POST' });
+    if (!response.ok) {
+        throw await parseError(response, '거래 상태 갱신에 실패했습니다.');
+    }
+    return response.json();
+}
+
 function toOptionalNumber(value) {
     if (value === undefined || value === null || value === '') {
         return null;

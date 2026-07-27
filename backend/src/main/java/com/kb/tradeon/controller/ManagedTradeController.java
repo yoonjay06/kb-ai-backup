@@ -1,8 +1,10 @@
 package com.kb.tradeon.controller;
 
+import com.kb.tradeon.dto.ManagedTradeHistoryResponse;
 import com.kb.tradeon.dto.ManagedTradeRequest;
 import com.kb.tradeon.dto.ManagedTradeResponse;
 import com.kb.tradeon.dto.ManagedTradeStatusResponse;
+import com.kb.tradeon.dto.TradeAlertResponse;
 import com.kb.tradeon.service.ManagedTradeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 @Tag(name = "Managed Trades", description = "등록 거래 모니터링 API")
 @RestController
@@ -57,6 +60,36 @@ public class ManagedTradeController {
             @PathVariable Long id
     ) {
         return managedTradeService.getStatus(authorizationHeader, id);
+    }
+
+    @Operation(summary = "관리 거래 손익 히스토리", description = "특정 거래의 최근 30일 상태/손익 스냅샷을 조회합니다.")
+    @GetMapping("/{id}/history")
+    public List<ManagedTradeHistoryResponse> getHistory(
+            @RequestHeader(value = "Authorization", required = false) String authorizationHeader,
+            @PathVariable Long id
+    ) {
+        return managedTradeService.findHistory(authorizationHeader, id);
+    }
+
+    @Operation(summary = "거래 알림 목록", description = "로그인 사용자의 최근 인앱 거래 알림을 조회합니다.")
+    @GetMapping("/alerts")
+    public List<TradeAlertResponse> findAlerts(@RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
+        return managedTradeService.findAlerts(authorizationHeader);
+    }
+
+    @Operation(summary = "거래 알림 읽음 처리", description = "인앱 거래 알림을 읽음 상태로 변경합니다.")
+    @PostMapping("/alerts/{alertId}/read")
+    public TradeAlertResponse markAlertRead(
+            @RequestHeader(value = "Authorization", required = false) String authorizationHeader,
+            @PathVariable Long alertId
+    ) {
+        return managedTradeService.markAlertRead(authorizationHeader, alertId);
+    }
+
+    @Operation(summary = "관리 거래 상태 수동 갱신", description = "전체 관리 거래의 현재 상태를 갱신하고 히스토리/알림을 저장합니다.")
+    @PostMapping("/refresh-statuses")
+    public Map<String, Integer> refreshStatuses() {
+        return Map.of("refreshedCount", managedTradeService.refreshAllTradeStatuses());
     }
 
     @Operation(summary = "관리 거래 삭제", description = "로그인 사용자의 등록 거래를 삭제합니다.")

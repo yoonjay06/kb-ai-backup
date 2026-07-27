@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import styled from 'styled-components';
-import { fetchManagedTradeStatus, fetchTradeRiskConsult } from '../services/api';
+import { fetchManagedTradeHistory, fetchManagedTradeStatus, fetchTradeRiskConsult } from '../services/api';
 import { mergeTradeFinanceProduct, tradeFinanceProductPath } from '../data/tradeFinanceProducts';
 import { useDarkMode } from '../hooks/useDarkMode';
 
@@ -43,20 +43,24 @@ export default function Dashboard() {
 
     const [data, setData] = useState(null);
     const [managedStatus, setManagedStatus] = useState(null);
+    const [tradeHistory, setTradeHistory] = useState([]);
     const [status, setStatus] = useState('loading');
     const [errorMessage, setErrorMessage] = useState('');
 
     const loadData = () => {
         setStatus('loading');
         setManagedStatus(null);
+        setTradeHistory([]);
 
         const managedTradeId = inputData?.managedTradeId ?? inputData?.tradeId;
         const statusRequest = managedTradeId ? fetchManagedTradeStatus(managedTradeId) : Promise.resolve(null);
+        const historyRequest = managedTradeId ? fetchManagedTradeHistory(managedTradeId) : Promise.resolve([]);
 
-        Promise.all([fetchTradeRiskConsult(inputData), statusRequest])
-            .then(([result, tradeStatus]) => {
+        Promise.all([fetchTradeRiskConsult(inputData), statusRequest, historyRequest])
+            .then(([result, tradeStatus, history]) => {
                 setData(result);
                 setManagedStatus(tradeStatus);
+                setTradeHistory(history);
                 setStatus('success');
             })
             .catch((err) => {
@@ -120,6 +124,12 @@ export default function Dashboard() {
     const displayedCurrentRate = managedStatus?.currentRate ?? volatility_analysis.current_rate;
     const displayProducts = (matched_products ?? []).map(mergeTradeFinanceProduct);
     const hedgeScenarios = data.hedge_scenarios ?? [];
+    const historyChartData = tradeHistory.map((item) => ({
+        date: item.snapshotDate?.slice(5) ?? item.snapshotDate,
+        amount: Math.round((item.expectedKrwAmount ?? 0) / 10000),
+        change: item.changeFromPreviousKrw ?? 0,
+    }));
+    const latestHistory = tradeHistory.at(-1);
 
     return (
         <Wrapper>
@@ -174,6 +184,32 @@ export default function Dashboard() {
                     </LineChart>
                 </ResponsiveContainer>
             </Card>
+
+            {historyChartData.length > 0 && (
+                <Card>
+                    <CardLabel>손익 변화 추적</CardLabel>
+                    <HistorySummary>
+                        <strong>{formatKrw(latestHistory?.expectedKrwAmount)}</strong>
+                        <span>최근 저장 기준 변화 {formatKrw(latestHistory?.changeFromPreviousKrw)}</span>
+                    </HistorySummary>
+                    <ResponsiveContainer width="100%" height={150}>
+                        <LineChart data={historyChartData}>
+                            <XAxis dataKey="date" tick={{ fontSize: 11, fill: chartTickColor }} axisLine={false} tickLine={false} />
+                            <YAxis domain={['auto', 'auto']} width={54} tick={{ fontSize: 11, fill: chartTickColor }} axisLine={false} tickLine={false} />
+                            <Tooltip
+                                formatter={(value) => [`${Number(value).toLocaleString()}만원`, '예상 원화금액']}
+                                contentStyle={{
+                                    background: isDark ? '#1f2028' : '#fff',
+                                    border: `1px solid ${isDark ? '#2e303a' : '#eaeaea'}`,
+                                    borderRadius: 8,
+                                    fontSize: 12,
+                                }}
+                            />
+                            <Line type="monotone" dataKey="amount" stroke={chartLineColor} dot={false} strokeWidth={2} />
+                        </LineChart>
+                    </ResponsiveContainer>
+                </Card>
+            )}
 
             <CardGrid>
                 <Card>
@@ -385,6 +421,24 @@ const CardSub = styled.p`
     font-size: 13px;
     color: var(--text);
     line-height: 1.6;
+`;
+
+const HistorySummary = styled.div`
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    align-items: baseline;
+    margin-bottom: 0.75rem;
+
+    strong {
+        color: var(--text-h);
+        font-size: 20px;
+    }
+
+    span {
+        color: var(--text);
+        font-size: 12px;
+    }
 `;
 
 const VolatilityValue = styled.span`

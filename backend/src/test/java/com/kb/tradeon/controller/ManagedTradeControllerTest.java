@@ -2,6 +2,8 @@ package com.kb.tradeon.controller;
 
 import com.kb.tradeon.dto.ManagedTradeResponse;
 import com.kb.tradeon.dto.ManagedTradeStatusResponse;
+import com.kb.tradeon.dto.ManagedTradeHistoryResponse;
+import com.kb.tradeon.dto.TradeAlertResponse;
 import com.kb.tradeon.service.ManagedTradeService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -85,5 +87,59 @@ class ManagedTradeControllerTest {
                 .andExpect(status().isOk());
 
         verify(managedTradeService).delete(AUTH_HEADER, 1L);
+    }
+
+    @Test
+    void returnsManagedTradeHistory() throws Exception {
+        LocalDate today = LocalDate.now();
+        given(managedTradeService.findHistory(AUTH_HEADER, 1L))
+                .willReturn(List.of(new ManagedTradeHistoryResponse(today, 1480.0, 148000000L, -200000L, 300000L, "caution")));
+
+        mockMvc.perform(get("/api/trades/1/history").header("Authorization", AUTH_HEADER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].snapshotDate").value(today.toString()))
+                .andExpect(jsonPath("$[0].currentRate").value(1480.0))
+                .andExpect(jsonPath("$[0].expectedKrwAmount").value(148000000))
+                .andExpect(jsonPath("$[0].status").value("caution"));
+
+        verify(managedTradeService).findHistory(AUTH_HEADER, 1L);
+    }
+
+    @Test
+    void returnsTradeAlerts() throws Exception {
+        given(managedTradeService.findAlerts(AUTH_HEADER))
+                .willReturn(List.of(new TradeAlertResponse(7L, 1L, "LOSS_LIMIT", "alert message", false, LocalDateTime.now())));
+
+        mockMvc.perform(get("/api/trades/alerts").header("Authorization", AUTH_HEADER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(7))
+                .andExpect(jsonPath("$[0].tradeId").value(1))
+                .andExpect(jsonPath("$[0].read").value(false));
+
+        verify(managedTradeService).findAlerts(AUTH_HEADER);
+    }
+
+    @Test
+    void marksTradeAlertRead() throws Exception {
+        given(managedTradeService.markAlertRead(AUTH_HEADER, 7L))
+                .willReturn(new TradeAlertResponse(7L, 1L, "LOSS_LIMIT", "alert message", true, LocalDateTime.now()));
+
+        mockMvc.perform(post("/api/trades/alerts/7/read").header("Authorization", AUTH_HEADER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(7))
+                .andExpect(jsonPath("$.read").value(true));
+
+        verify(managedTradeService).markAlertRead(AUTH_HEADER, 7L);
+    }
+
+    @Test
+    void refreshesManagedTradeStatuses() throws Exception {
+        given(managedTradeService.refreshAllTradeStatuses()).willReturn(3);
+
+        mockMvc.perform(post("/api/trades/refresh-statuses"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.refreshedCount").value(3));
+
+        verify(managedTradeService).refreshAllTradeStatuses();
     }
 }

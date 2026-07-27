@@ -3,14 +3,23 @@ package com.kb.tradeon.service;
 import com.kb.tradeon.client.EcosClient;
 import com.kb.tradeon.domain.AppUser;
 import com.kb.tradeon.domain.ManagedTrade;
+import com.kb.tradeon.domain.ManagedTradeHistory;
+import com.kb.tradeon.domain.TradeAlert;
+import com.kb.tradeon.dto.ManagedTradeHistoryResponse;
 import com.kb.tradeon.dto.ManagedTradeRequest;
 import com.kb.tradeon.dto.ManagedTradeResponse;
 import com.kb.tradeon.dto.ManagedTradeStatusResponse;
+import com.kb.tradeon.dto.TradeAlertResponse;
+import com.kb.tradeon.repository.ManagedTradeHistoryRepository;
 import com.kb.tradeon.repository.ManagedTradeRepository;
+import com.kb.tradeon.repository.TradeAlertRepository;
 import jakarta.persistence.EntityNotFoundException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -21,18 +30,33 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class ManagedTradeService {
 
+    private static final Logger log = LoggerFactory.getLogger(ManagedTradeService.class);
+
     private final ManagedTradeRepository managedTradeRepository;
+    private final ManagedTradeHistoryRepository managedTradeHistoryRepository;
+    private final TradeAlertRepository tradeAlertRepository;
     private final EcosClient ecosClient;
     private final AuthService authService;
 
-    public ManagedTradeService(ManagedTradeRepository managedTradeRepository, EcosClient ecosClient, AuthService authService) {
+    public ManagedTradeService(
+            ManagedTradeRepository managedTradeRepository,
+            ManagedTradeHistoryRepository managedTradeHistoryRepository,
+            TradeAlertRepository tradeAlertRepository,
+            EcosClient ecosClient,
+            AuthService authService
+    ) {
         this.managedTradeRepository = managedTradeRepository;
+        this.managedTradeHistoryRepository = managedTradeHistoryRepository;
+        this.tradeAlertRepository = tradeAlertRepository;
         this.ecosClient = ecosClient;
         this.authService = authService;
     }
 
     public ManagedTradeResponse create(String authorizationHeader, ManagedTradeRequest request) {
         AppUser user = authService.requireUser(authorizationHeader);
+        log.info("managed trade create requested. user={}, tradeType={}, currency={}, amount={}",
+                user.getUsername(), request.tradeType(), request.currency(), request.tradeAmount());
+
         ManagedTrade trade = managedTradeRepository.save(new ManagedTrade(
                 user,
                 request.tradeType(),
@@ -44,6 +68,8 @@ public class ManagedTradeService {
                 request.warningRate(),
                 request.lossLimitKrw()
         ));
+
+        log.info("managed trade created. tradeId={}, user={}", trade.getId(), user.getUsername());
         return toResponse(trade);
     }
 
@@ -61,7 +87,9 @@ public class ManagedTradeService {
                 .orElseThrow(() -> new EntityNotFoundException("관리 거래를 찾을 수 없습니다. id=" + id));
 
         RateSnapshot rates = latestRateSnapshot(trade.getCurrency());
-        return buildStatus(trade, rates.currentRate(), rates.previousRate());
+        ManagedTradeStatusResponse status = buildStatus(trade, rates.currentRate(), rates.previousRate());
+        persistMonitoringResult(trade, status);
+        return status;
     }
 
     public List<ManagedTradeStatusResponse> findRecentStatuses(String authorizationHeader) {
@@ -72,16 +100,105 @@ public class ManagedTradeService {
                 .sorted(Comparator.comparing(ManagedTrade::getSettlementDate))
                 .map(trade -> {
                     RateSnapshot rates = rateSnapshots.computeIfAbsent(trade.getCurrency(), this::latestRateSnapshot);
-                    return buildStatus(trade, rates.currentRate(), rates.previousRate());
+                    ManagedTradeStatusResponse status = buildStatus(trade, rates.currentRate(), rates.previousRate());
+                    persistMonitoringResult(trade, status);
+                    return status;
                 })
                 .toList();
+    }
+
+    public List<ManagedTradeHistoryResponse> findHistory(String authorizationHeader, Long id) {
+        AppUser user = authService.requireUser(authorizationHeader);
+        ManagedTrade trade = managedTradeRepository.findByIdAndUser(id, user)
+                .orElseThrow(() -> new EntityNotFoundException("관리 거래를 찾을 수 없습니다. id=" + id));
+
+        return managedTradeHistoryRepository.findTop30ByTradeOrderBySnapshotDateDesc(trade)
+                .stream()
+                .sorted(Comparator.comparing(ManagedTradeHistory::getSnapshotDate))
+                .map(ManagedTradeHistoryResponse::from)
+                .toList();
+    }
+
+    public List<TradeAlertResponse> findAlerts(String authorizationHeader) {
+        AppUser user = authService.requireUser(authorizationHeader);
+        return tradeAlertRepository.findTop30ByUserOrderByCreatedAtDesc(user)
+                .stream()
+                .map(TradeAlertResponse::from)
+                .toList();
+    }
+
+    public TradeAlertResponse markAlertRead(String authorizationHeader, Long alertId) {
+        AppUser user = authService.requireUser(authorizationHeader);
+        TradeAlert alert = tradeAlertRepository.findByIdAndUser(alertId, user)
+                .orElseThrow(() -> new EntityNotFoundException("알림을 찾을 수 없습니다. id=" + alertId));
+        alert.markRead();
+        return TradeAlertResponse.from(tradeAlertRepository.save(alert));
+    }
+
+    public int refreshAllTradeStatuses() {
+        Map<String, RateSnapshot> rateSnapshots = new ConcurrentHashMap<>();
+        List<ManagedTrade> trades = managedTradeRepository.findAllByOrderByCreatedAtDesc();
+        trades.forEach(trade -> {
+            RateSnapshot rates = rateSnapshots.computeIfAbsent(trade.getCurrency(), this::latestRateSnapshot);
+            ManagedTradeStatusResponse status = buildStatus(trade, rates.currentRate(), rates.previousRate());
+            persistMonitoringResult(trade, status);
+        });
+        return trades.size();
     }
 
     public void delete(String authorizationHeader, Long id) {
         AppUser user = authService.requireUser(authorizationHeader);
         ManagedTrade trade = managedTradeRepository.findByIdAndUser(id, user)
                 .orElseThrow(() -> new EntityNotFoundException("관리 거래를 찾을 수 없습니다. id=" + id));
+        log.info("managed trade deleted. tradeId={}, user={}", id, user.getUsername());
         managedTradeRepository.delete(trade);
+    }
+
+    private void persistMonitoringResult(ManagedTrade trade, ManagedTradeStatusResponse status) {
+        saveDailyHistory(trade, status);
+        createAlertsIfNeeded(trade, status);
+    }
+
+    private void saveDailyHistory(ManagedTrade trade, ManagedTradeStatusResponse status) {
+        LocalDate today = LocalDate.now();
+        if (managedTradeHistoryRepository.findByTradeAndSnapshotDate(trade, today).isPresent()) {
+            return;
+        }
+
+        managedTradeHistoryRepository.save(new ManagedTradeHistory(
+                trade,
+                today,
+                status.currentRate(),
+                Math.round(status.expectedKrwAmount()),
+                status.changeFromPreviousKrw(),
+                status.estimatedLossKrw(),
+                status.status()
+        ));
+    }
+
+    private void createAlertsIfNeeded(ManagedTrade trade, ManagedTradeStatusResponse status) {
+        if ("stable".equals(status.status())) {
+            return;
+        }
+
+        String alertType = "risk".equals(status.status()) ? "LOSS_LIMIT" : "WARNING_RATE";
+        if (alertAlreadyCreatedToday(trade, alertType)) {
+            return;
+        }
+
+        TradeAlert alert = tradeAlertRepository.save(new TradeAlert(
+                trade.getUser(),
+                trade,
+                alertType,
+                status.message()
+        ));
+        log.info("trade alert created. alertId={}, tradeId={}, alertType={}", alert.getId(), trade.getId(), alertType);
+    }
+
+    private boolean alertAlreadyCreatedToday(ManagedTrade trade, String alertType) {
+        LocalDateTime start = LocalDate.now().atStartOfDay();
+        LocalDateTime end = start.plusDays(1);
+        return tradeAlertRepository.existsByTradeAndAlertTypeAndCreatedAtBetween(trade, alertType, start, end);
     }
 
     private ManagedTradeStatusResponse buildStatus(ManagedTrade trade, double currentRate, double previousRate) {
@@ -194,7 +311,7 @@ public class ManagedTradeService {
             actions.add("목표환율과 주의환율을 현재 시장 기준으로 재점검하세요.");
         } else {
             actions.add("현재 환율과 목표환율 차이를 확인하세요.");
-            actions.add("결제 예정일 전까지 일일 모니터링을 유지하세요.");
+            actions.add("거래를 등록해 매일 예상 손익 변화를 추적하세요.");
         }
 
         if ("export".equals(trade.getTradeType())) {
