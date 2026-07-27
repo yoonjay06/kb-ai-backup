@@ -4,6 +4,8 @@ import com.kb.tradeon.dto.ManagedTradeResponse;
 import com.kb.tradeon.dto.ManagedTradeStatusResponse;
 import com.kb.tradeon.dto.ManagedTradeHistoryResponse;
 import com.kb.tradeon.dto.ManagedTradeHistorySummaryResponse;
+import com.kb.tradeon.dto.PortfolioCurrencyExposureResponse;
+import com.kb.tradeon.dto.PortfolioRiskResponse;
 import com.kb.tradeon.dto.TradeAlertResponse;
 import com.kb.tradeon.dto.TradeDocumentChecklistItemResponse;
 import com.kb.tradeon.dto.TradeTodayActionResponse;
@@ -134,6 +136,41 @@ class ManagedTradeControllerTest {
                 .andExpect(jsonPath("$[0].todayActions[0]").value("현재 환율과 목표환율 차이를 확인하세요."));
 
         verify(managedTradeService).findRecentStatuses(AUTH_HEADER);
+    }
+
+    @Test
+    void returnsPortfolioRiskSummary() throws Exception {
+        given(managedTradeService.getPortfolioRisk(AUTH_HEADER))
+                .willReturn(new PortfolioRiskResponse(
+                        2,
+                        210000000L,
+                        90000000L,
+                        120000000L,
+                        57.14,
+                        "수출입 거래가 일부 상쇄되어 자연 헤지 효과가 확인됩니다.",
+                        List.of(new PortfolioCurrencyExposureResponse(
+                                "USD",
+                                100000L,
+                                40000L,
+                                60000L,
+                                "export",
+                                1500.0,
+                                210000000L,
+                                90000000L,
+                                120000000L,
+                                57.14
+                        ))
+                ));
+
+        mockMvc.perform(get("/api/trades/portfolio-risk").header("Authorization", AUTH_HEADER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tradeCount").value(2))
+                .andExpect(jsonPath("$.totalNetExposureKrw").value(90000000))
+                .andExpect(jsonPath("$.naturalHedgeReductionPct").value(57.14))
+                .andExpect(jsonPath("$.currencyExposures[0].currency").value("USD"))
+                .andExpect(jsonPath("$.currencyExposures[0].netDirection").value("export"));
+
+        verify(managedTradeService).getPortfolioRisk(AUTH_HEADER);
     }
 
     @Test

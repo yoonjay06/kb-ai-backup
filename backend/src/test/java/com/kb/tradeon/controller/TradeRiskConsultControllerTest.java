@@ -2,6 +2,8 @@ package com.kb.tradeon.controller;
 
 import com.kb.tradeon.dto.ProductRecommendationResponse;
 import com.kb.tradeon.dto.HedgeScenarioResponse;
+import com.kb.tradeon.dto.RiskMetricResponse;
+import com.kb.tradeon.dto.RiskResponsePlanStepResponse;
 import com.kb.tradeon.dto.TradeRiskConsultRequest;
 import com.kb.tradeon.dto.TradeRiskConsultResponse;
 import com.kb.tradeon.service.LlmReportService;
@@ -47,6 +49,7 @@ class TradeRiskConsultControllerTest {
                         1518.97,
                         List.of(1478.0, 1480.9),
                         3807000L,
+                        new RiskMetricResponse(95, 30, 21, 0.8, 1.1, 3.67, 5.04, 3807000L, 5220000L),
                         40,
                         List.of("선물환 만기일 확인"),
                         List.of("선물환 견적 확인"),
@@ -65,6 +68,7 @@ class TradeRiskConsultControllerTest {
                         )),
                         false,
                         List.of(new HedgeScenarioResponse("30% forward", 30, -2600000L, 3100000L, null)),
+                        List.of(new RiskResponsePlanStepResponse("D-14", "high", "선물환 견적 확인", "95% VaR 기준")),
                         List.of("simulate_hedge_scenarios"),
                         "상담 리포트"
                 ));
@@ -90,6 +94,8 @@ class TradeRiskConsultControllerTest {
                 .andExpect(jsonPath("$.currency").value("USD"))
                 .andExpect(jsonPath("$.riskGrade").value("중위험"))
                 .andExpect(jsonPath("$.estimatedExposureKrw").value(3807000))
+                .andExpect(jsonPath("$.riskMetrics.varKrw").value(3807000))
+                .andExpect(jsonPath("$.riskMetrics.cvarKrw").value(5220000))
                 .andExpect(jsonPath("$.recommendedHedgeRatioPct").value(40))
                 .andExpect(jsonPath("$.actionItems[0]").value("선물환 만기일 확인"))
                 .andExpect(jsonPath("$.recommendedProducts[0].applicationLikelihood").value("신청 가능성 높음"))
@@ -99,6 +105,7 @@ class TradeRiskConsultControllerTest {
                 .andExpect(jsonPath("$.llmFallback").value(false))
                 .andExpect(jsonPath("$.hedgeScenarios[0].label").value("30% forward"))
                 .andExpect(jsonPath("$.hedgeScenarios[0].hedgeRatioPct").value(30))
+                .andExpect(jsonPath("$.riskResponsePlan[0].phase").value("D-14"))
                 .andExpect(jsonPath("$.llmToolCalls[0]").value("simulate_hedge_scenarios"))
                 .andExpect(jsonPath("$.report").value("상담 리포트"));
 

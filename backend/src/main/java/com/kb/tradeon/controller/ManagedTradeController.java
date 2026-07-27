@@ -5,6 +5,7 @@ import com.kb.tradeon.dto.ManagedTradeHistorySummaryResponse;
 import com.kb.tradeon.dto.ManagedTradeRequest;
 import com.kb.tradeon.dto.ManagedTradeResponse;
 import com.kb.tradeon.dto.ManagedTradeStatusResponse;
+import com.kb.tradeon.dto.PortfolioRiskResponse;
 import com.kb.tradeon.dto.TradeAlertResponse;
 import com.kb.tradeon.dto.TradeDocumentChecklistItemResponse;
 import com.kb.tradeon.dto.TradeDocumentChecklistUpdateRequest;
@@ -68,6 +69,12 @@ public class ManagedTradeController {
     @GetMapping("/statuses")
     public List<ManagedTradeStatusResponse> findRecentStatuses(@RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
         return managedTradeService.findRecentStatuses(authorizationHeader);
+    }
+
+    @Operation(summary = "포트폴리오 환리스크 요약", description = "등록 거래 전체를 통화별 수출입 순노출과 자연 헤지 효과 기준으로 집계합니다.")
+    @GetMapping("/portfolio-risk")
+    public PortfolioRiskResponse getPortfolioRisk(@RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
+        return managedTradeService.getPortfolioRisk(authorizationHeader);
     }
 
     @Operation(summary = "관리 거래 상태", description = "특정 거래의 현재 환율 기준 위험 상태와 오늘 할 일을 조회합니다.")

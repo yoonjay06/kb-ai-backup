@@ -6,6 +6,7 @@ import {
     deleteManagedTrade,
     fetchManagedTrades,
     fetchManagedTradeStatuses,
+    fetchPortfolioRisk,
     getStoredAuth,
     refreshManagedTradeStatuses,
     updateManagedTrade,
@@ -81,16 +82,18 @@ export default function TradeMonitor() {
     const [editingId, setEditingId] = useState(null);
     const [editForm, setEditForm] = useState(null);
     const [savingId, setSavingId] = useState(null);
+    const [portfolioRisk, setPortfolioRisk] = useState(null);
 
     const loadTrades = () => {
         setStatus('loading');
-        Promise.all([fetchManagedTradeStatuses(), fetchManagedTrades()])
-            .then(([tradeStatuses, tradeSettings]) => {
+        Promise.all([fetchManagedTradeStatuses(), fetchManagedTrades(), fetchPortfolioRisk()])
+            .then(([tradeStatuses, tradeSettings, portfolio]) => {
                 const settingsById = new Map(tradeSettings.map((trade) => [trade.id, trade]));
                 setTrades(tradeStatuses.map((tradeStatus) => ({
                     ...tradeStatus,
                     ...(settingsById.get(tradeStatus.tradeId) ?? {}),
                 })));
+                setPortfolioRisk(portfolio);
                 setStatus('success');
             })
             .catch(() => {
@@ -218,6 +221,41 @@ export default function TradeMonitor() {
                 </EmptyBox>
             )}
 
+            {status === 'success' && portfolioRisk?.tradeCount > 0 && (
+                <PortfolioCard>
+                    <PortfolioTop>
+                        <div>
+                            <CardLabel>포트폴리오 순노출</CardLabel>
+                            <PortfolioAmount>{formatKrw(portfolioRisk.totalNetExposureKrw)}</PortfolioAmount>
+                        </div>
+                        <PortfolioBadge>
+                            자연 헤지 {portfolioRisk.naturalHedgeReductionPct}%
+                        </PortfolioBadge>
+                    </PortfolioTop>
+                    <PortfolioSummary>{portfolioRisk.summary}</PortfolioSummary>
+                    <PortfolioMetrics>
+                        <Metric>
+                            <span>총 노출</span>
+                            <strong>{formatKrw(portfolioRisk.totalGrossExposureKrw)}</strong>
+                        </Metric>
+                        <Metric>
+                            <span>상쇄 효과</span>
+                            <strong>{formatKrw(portfolioRisk.naturalHedgeReductionKrw)}</strong>
+                        </Metric>
+                    </PortfolioMetrics>
+                    <CurrencyExposureList>
+                        {(portfolioRisk.currencyExposures ?? []).map((exposure) => (
+                            <CurrencyExposureRow key={exposure.currency}>
+                                <strong>{exposure.currency}</strong>
+                                <span>
+                                    순노출 {Number(Math.abs(exposure.netAmount)).toLocaleString()} · {formatKrw(exposure.netExposureKrw)}
+                                </span>
+                            </CurrencyExposureRow>
+                        ))}
+                    </CurrencyExposureList>
+                </PortfolioCard>
+            )}
+
             <TradeList>
                 {trades.map((trade) => (
                     <TradeCard key={trade.tradeId} $status={trade.status} onClick={() => openAnalysis(trade)}>
@@ -328,6 +366,15 @@ const OutlineButton = styled.button`border: 1px solid var(--border); border-radi
 const PrimaryButton = styled(OutlineButton)`border-color: var(--accent); background: var(--accent); color: white;`;
 const MutedText = styled.p`font-size: 13px; color: var(--text);`;
 const EmptyBox = styled.div`border: 1px solid var(--border); border-radius: var(--radius-card); padding: 1rem; color: var(--text); background: var(--bg-surface); strong, span { display: block; } strong { color: var(--text-h); margin-bottom: 4px; }`;
+const PortfolioCard = styled.section`border: 1px solid var(--border); border-radius: var(--radius-card); padding: 1rem; margin-bottom: 0.75rem; background: var(--bg);`;
+const PortfolioTop = styled.div`display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem;`;
+const CardLabel = styled.p`font-size: 12px; color: var(--text); margin-bottom: 4px;`;
+const PortfolioAmount = styled.strong`display: block; color: var(--text-h); font-size: 22px; line-height: 1.25;`;
+const PortfolioBadge = styled.span`display: inline-flex; align-items: center; justify-content: center; height: 28px; padding: 0 10px; border-radius: 999px; background: var(--success-bg); color: var(--success-text); font-size: 12px; font-weight: 700; white-space: nowrap;`;
+const PortfolioSummary = styled.p`margin-top: 8px; color: var(--text-h); font-size: 13px; line-height: 1.5;`;
+const PortfolioMetrics = styled.div`display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; @media (max-width: 560px) { grid-template-columns: 1fr; }`;
+const CurrencyExposureList = styled.div`display: grid; gap: 6px; margin-top: 10px;`;
+const CurrencyExposureRow = styled.div`display: flex; justify-content: space-between; gap: 8px; border: 1px solid var(--border); border-radius: var(--radius-button); padding: 8px; font-size: 12px; strong { color: var(--text-h); } span { color: var(--text); text-align: right; }`;
 const TradeList = styled.div`display: grid; gap: 0.6rem;`;
 const TradeCard = styled.div`width: 100%; text-align: left; border: 1px solid var(--border); border-left: 4px solid ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--border)'}; border-radius: var(--radius-card); padding: 0.75rem; background: var(--bg); cursor: pointer; &:hover { border-color: ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--accent)'}; }`;
 const TradeSummary = styled.div`display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem;`;

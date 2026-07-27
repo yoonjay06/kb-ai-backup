@@ -136,6 +136,14 @@ export async function fetchManagedTradeStatuses() {
     return response.json();
 }
 
+export async function fetchPortfolioRisk() {
+    const response = await fetch(`${API_BASE_URL}/api/trades/portfolio-risk`, { headers: authHeaders() });
+    if (!response.ok) {
+        throw await parseError(response, '포트폴리오 리스크 조회에 실패했습니다.');
+    }
+    return response.json();
+}
+
 export async function fetchManagedTrades() {
     const response = await fetch(`${API_BASE_URL}/api/trades`, { headers: authHeaders() });
     if (!response.ok) {
@@ -339,8 +347,10 @@ function mapTradeRiskResponse(result) {
             amount_krw: result.estimatedExposureKrw ?? fallbackExposure,
             description: `현재 변동성 기준 약 ${(result.estimatedExposureKrw ?? fallbackExposure).toLocaleString()}원 수준의 환율 리스크 노출이 예상됩니다.`,
         },
+        risk_metrics: result.riskMetrics,
         recommended_hedge_ratio_pct: result.recommendedHedgeRatioPct,
         action_items: result.actionItems ?? [],
+        risk_response_plan: result.riskResponsePlan ?? [],
         recommended_strategy: result.recommendedStrategies,
         matched_products: result.recommendedProducts.map((product) => ({
             id: product.id,

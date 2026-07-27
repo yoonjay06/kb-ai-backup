@@ -8,6 +8,7 @@ import com.kb.tradeon.domain.TradeAlert;
 import com.kb.tradeon.domain.TradeTodayActionItem;
 import com.kb.tradeon.domain.UserRole;
 import com.kb.tradeon.dto.ManagedTradeStatusResponse;
+import com.kb.tradeon.dto.PortfolioRiskResponse;
 import com.kb.tradeon.repository.ManagedTradeHistoryRepository;
 import com.kb.tradeon.repository.ManagedTradeRepository;
 import com.kb.tradeon.repository.TradeAlertRepository;
@@ -121,6 +122,32 @@ class ManagedTradeServiceTest {
 
         assertThat(refreshed).isEqualTo(2);
         verify(managedTradeHistoryRepository, org.mockito.Mockito.times(2)).save(any(ManagedTradeHistory.class));
+    }
+
+    @Test
+    void summarizesPortfolioNetExposureByCurrency() {
+        ManagedTrade usdExport = managedTrade("export", "US", "USD", 100000L, LocalDate.now().plusMonths(2), 1480.0, 1450.0, 3_000_000L);
+        ManagedTrade usdImport = managedTrade("import", "US", "USD", 40000L, LocalDate.now().plusMonths(1), 1480.0, 1510.0, 3_000_000L);
+        ManagedTrade jpyImport = managedTrade("import", "JP", "JPY", 8_000_000L, LocalDate.now().plusMonths(2), 9.8, 10.1, 3_000_000L);
+        when(authService.requireUser(AUTH_HEADER)).thenReturn(user);
+        when(managedTradeRepository.findByUserOrderByCreatedAtDesc(user)).thenReturn(List.of(usdExport, usdImport, jpyImport));
+        when(ecosClient.fetchRecentDailyRates("USD", 14)).thenReturn(List.of(1480.0, 1500.0));
+        when(ecosClient.fetchRecentDailyRates("JPY", 14)).thenReturn(List.of(9.8, 10.0));
+
+        PortfolioRiskResponse response = service.getPortfolioRisk(AUTH_HEADER);
+
+        assertThat(response.tradeCount()).isEqualTo(3);
+        assertThat(response.currencyExposures()).hasSize(2);
+        assertThat(response.totalGrossExposureKrw()).isEqualTo(290_000_000L);
+        assertThat(response.totalNetExposureKrw()).isEqualTo(170_000_000L);
+        assertThat(response.naturalHedgeReductionKrw()).isEqualTo(120_000_000L);
+        assertThat(response.naturalHedgeReductionPct()).isEqualTo(41.38);
+        assertThat(response.currencyExposures())
+                .anySatisfy(exposure -> {
+                    assertThat(exposure.currency()).isEqualTo("USD");
+                    assertThat(exposure.netAmount()).isEqualTo(60000L);
+                    assertThat(exposure.netDirection()).isEqualTo("export");
+                });
     }
 
     @Test

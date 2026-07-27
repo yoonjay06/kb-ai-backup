@@ -12,6 +12,8 @@ import com.kb.tradeon.dto.ManagedTradeHistoryResponse;
 import com.kb.tradeon.dto.ManagedTradeRequest;
 import com.kb.tradeon.dto.ManagedTradeResponse;
 import com.kb.tradeon.dto.ManagedTradeStatusResponse;
+import com.kb.tradeon.dto.PortfolioCurrencyExposureResponse;
+import com.kb.tradeon.dto.PortfolioRiskResponse;
 import com.kb.tradeon.dto.TradeAlertResponse;
 import com.kb.tradeon.dto.TradeDocumentChecklistItemResponse;
 import com.kb.tradeon.dto.TradeDocumentChecklistUpdateRequest;
@@ -164,6 +166,73 @@ public class ManagedTradeService {
                     return status;
                 })
                 .toList();
+    }
+
+    public PortfolioRiskResponse getPortfolioRisk(String authorizationHeader) {
+        AppUser user = authService.requireUser(authorizationHeader);
+        List<ManagedTrade> trades = managedTradeRepository.findByUserOrderByCreatedAtDesc(user);
+        Map<String, RateSnapshot> rateSnapshots = new ConcurrentHashMap<>();
+        Map<String, CurrencyExposure> exposures = new ConcurrentHashMap<>();
+
+        for (ManagedTrade trade : trades) {
+            CurrencyExposure exposure = exposures.computeIfAbsent(trade.getCurrency(), CurrencyExposure::new);
+            if ("export".equals(trade.getTradeType())) {
+                exposure.addExport(trade.getTradeAmount());
+            } else {
+                exposure.addImport(trade.getTradeAmount());
+            }
+        }
+
+        List<PortfolioCurrencyExposureResponse> currencyResponses = exposures.values()
+                .stream()
+                .sorted(Comparator.comparing(CurrencyExposure::currency))
+                .map(exposure -> {
+                    double currentRate = rateSnapshots.computeIfAbsent(exposure.currency(), this::latestRateSnapshot).currentRate();
+                    long grossExposureKrw = Math.round((exposure.exportAmount() + exposure.importAmount()) * currentRate);
+                    long netExposureKrw = Math.round(Math.abs(exposure.netAmount()) * currentRate);
+                    long naturalHedgeReductionKrw = Math.max(0L, grossExposureKrw - netExposureKrw);
+                    double naturalHedgeReductionPct = grossExposureKrw == 0
+                            ? 0.0
+                            : round(naturalHedgeReductionKrw * 100.0 / grossExposureKrw);
+                    String netDirection = exposure.netAmount() > 0
+                            ? "export"
+                            : exposure.netAmount() < 0 ? "import" : "balanced";
+
+                    return new PortfolioCurrencyExposureResponse(
+                            exposure.currency(),
+                            exposure.exportAmount(),
+                            exposure.importAmount(),
+                            exposure.netAmount(),
+                            netDirection,
+                            round(currentRate),
+                            grossExposureKrw,
+                            netExposureKrw,
+                            naturalHedgeReductionKrw,
+                            naturalHedgeReductionPct
+                    );
+                })
+                .toList();
+
+        long totalGrossExposureKrw = currencyResponses.stream()
+                .mapToLong(PortfolioCurrencyExposureResponse::grossExposureKrw)
+                .sum();
+        long totalNetExposureKrw = currencyResponses.stream()
+                .mapToLong(PortfolioCurrencyExposureResponse::netExposureKrw)
+                .sum();
+        long naturalHedgeReductionKrw = Math.max(0L, totalGrossExposureKrw - totalNetExposureKrw);
+        double naturalHedgeReductionPct = totalGrossExposureKrw == 0
+                ? 0.0
+                : round(naturalHedgeReductionKrw * 100.0 / totalGrossExposureKrw);
+
+        return new PortfolioRiskResponse(
+                trades.size(),
+                totalGrossExposureKrw,
+                totalNetExposureKrw,
+                naturalHedgeReductionKrw,
+                naturalHedgeReductionPct,
+                portfolioSummary(trades.size(), totalNetExposureKrw, naturalHedgeReductionPct),
+                currencyResponses
+        );
     }
 
     public List<ManagedTradeHistoryResponse> findHistory(String authorizationHeader, Long id) {
@@ -557,6 +626,50 @@ public class ManagedTradeService {
         return Math.round(value * 100.0) / 100.0;
     }
 
+    private String portfolioSummary(int tradeCount, long totalNetExposureKrw, double naturalHedgeReductionPct) {
+        if (tradeCount == 0) {
+            return "등록된 거래가 없어 포트폴리오 순노출을 계산할 수 없습니다.";
+        }
+        if (naturalHedgeReductionPct >= 30.0) {
+            return "수출입 거래가 일부 상쇄되어 자연 헤지 효과가 확인됩니다.";
+        }
+        return "통화별 순노출이 남아 있어 목표환율과 손실한도 기준 관리가 필요합니다.";
+    }
+
     private record RateSnapshot(double currentRate, double previousRate) {
+    }
+
+    private static final class CurrencyExposure {
+        private final String currency;
+        private long exportAmount;
+        private long importAmount;
+
+        private CurrencyExposure(String currency) {
+            this.currency = currency;
+        }
+
+        private String currency() {
+            return currency;
+        }
+
+        private long exportAmount() {
+            return exportAmount;
+        }
+
+        private long importAmount() {
+            return importAmount;
+        }
+
+        private long netAmount() {
+            return exportAmount - importAmount;
+        }
+
+        private void addExport(long amount) {
+            exportAmount += amount;
+        }
+
+        private void addImport(long amount) {
+            importAmount += amount;
+        }
     }
 }

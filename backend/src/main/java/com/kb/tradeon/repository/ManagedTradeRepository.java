@@ -10,6 +10,8 @@ import java.util.Optional;
 public interface ManagedTradeRepository extends JpaRepository<ManagedTrade, Long> {
     List<ManagedTrade> findTop20ByUserOrderByCreatedAtDesc(AppUser user);
 
+    List<ManagedTrade> findByUserOrderByCreatedAtDesc(AppUser user);
+
     List<ManagedTrade> findAllByOrderByCreatedAtDesc();
 
     Optional<ManagedTrade> findByIdAndUser(Long id, AppUser user);

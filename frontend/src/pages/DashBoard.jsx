@@ -176,6 +176,8 @@ export default function Dashboard() {
         summary_report,
         recommended_hedge_ratio_pct,
         action_items,
+        risk_metrics,
+        risk_response_plan,
     } = data;
 
     const riskClassMap = { '저위험': 'low', '중위험': 'medium', '고위험': 'high', stable: 'low', caution: 'medium', risk: 'high' };
@@ -341,6 +343,29 @@ export default function Dashboard() {
                 </Card>
             </CardGrid>
 
+            {risk_metrics && (
+                <Card>
+                    <CardLabel>95% Historical VaR / CVaR</CardLabel>
+                    <RiskMetricGrid>
+                        <MetricBox>
+                            <span>VaR</span>
+                            <strong>{formatKrw(risk_metrics.varKrw)}</strong>
+                        </MetricBox>
+                        <MetricBox>
+                            <span>CVaR</span>
+                            <strong>{formatKrw(risk_metrics.cvarKrw)}</strong>
+                        </MetricBox>
+                        <MetricBox>
+                            <span>분석 기간</span>
+                            <strong>{risk_metrics.horizonDays}일</strong>
+                        </MetricBox>
+                    </RiskMetricGrid>
+                    <CardSub>
+                        최근 환율 수익률 분포 기준으로 결제일까지의 95% 손실 가능 구간과 꼬리위험을 계산했습니다.
+                    </CardSub>
+                </Card>
+            )}
+
             <Card>
                 <CardLabel>추천 전략</CardLabel>
                 <StrategyList>
@@ -349,6 +374,23 @@ export default function Dashboard() {
                     ))}
                 </StrategyList>
             </Card>
+
+            {(risk_response_plan ?? []).length > 0 && (
+                <Card>
+                    <CardLabel>리스크 대응 플랜</CardLabel>
+                    <PlanList>
+                        {risk_response_plan.map((step) => (
+                            <PlanItem key={`${step.phase}-${step.action}`} $priority={step.priority}>
+                                <strong>{step.phase}</strong>
+                                <div>
+                                    <span>{step.action}</span>
+                                    <small>{step.reason}</small>
+                                </div>
+                            </PlanItem>
+                        ))}
+                    </PlanList>
+                </Card>
+            )}
 
             {hedgeScenarios.length > 0 && (
                 <>
@@ -548,6 +590,35 @@ const CardSub = styled.p`
     line-height: 1.6;
 `;
 
+const RiskMetricGrid = styled.div`
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+
+    @media (max-width: 640px) {
+        grid-template-columns: 1fr;
+    }
+`;
+
+const MetricBox = styled.div`
+    border: 1px solid var(--border);
+    border-radius: var(--radius-button);
+    padding: 10px;
+
+    span {
+        display: block;
+        color: var(--text);
+        font-size: 12px;
+        margin-bottom: 4px;
+    }
+
+    strong {
+        color: var(--text-h);
+        font-size: 15px;
+    }
+`;
+
 const HistorySummary = styled.div`
     display: flex;
     justify-content: space-between;
@@ -674,6 +745,42 @@ const StrategyList = styled.ul`
     color: var(--text-h);
     font-size: 14px;
     line-height: 1.8;
+`;
+
+const PlanList = styled.div`
+    display: grid;
+    gap: 8px;
+`;
+
+const PlanItem = styled.div`
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    border: 1px solid var(--border);
+    border-left: 4px solid ${(props) => (props.$priority === 'high' ? 'var(--danger-text)' : 'var(--warning-text)')};
+    border-radius: var(--radius-button);
+    padding: 10px;
+
+    strong {
+        color: var(--text-h);
+        font-size: 13px;
+    }
+
+    span {
+        display: block;
+        color: var(--text-h);
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
+    small {
+        display: block;
+        color: var(--text);
+        font-size: 12px;
+        line-height: 1.5;
+        margin-top: 3px;
+    }
 `;
 
 const SectionTitle = styled.p`
