@@ -14,6 +14,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class UserDocumentChecklistServiceTest {
@@ -42,6 +43,31 @@ class UserDocumentChecklistServiceTest {
         assertThat(response.productName()).isEqualTo("환변동보험");
         assertThat(response.documentName()).isEqualTo("사업자등록증");
         assertThat(response.checked()).isTrue();
+    }
+
+    @Test
+    void updatesExistingUserChecklistItem() {
+        UserDocumentChecklistItem existing = new UserDocumentChecklistItem(
+                user,
+                "fx-insurance",
+                "Fx Insurance",
+                "Business Registration",
+                true
+        );
+        when(authService.requireUser(AUTH_HEADER)).thenReturn(user);
+        when(repository.findByUserAndProductKeyAndDocumentName(user, "fx-insurance", "Business Registration"))
+                .thenReturn(Optional.of(existing));
+        when(repository.save(any(UserDocumentChecklistItem.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        UserDocumentChecklistItemResponse response = service.updateChecklist(
+                AUTH_HEADER,
+                new UserDocumentChecklistUpdateRequest("fx-insurance", "Fx Insurance", "Business Registration", false)
+        );
+
+        assertThat(response.productKey()).isEqualTo("fx-insurance");
+        assertThat(response.checked()).isFalse();
+        verify(repository).save(existing);
     }
 
     @Test

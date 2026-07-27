@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout/Layout';
 import MainHome from './pages/MainHome';
 import InputForm from './pages/InputForm';
-import Dashboard from './pages/Dashboard';
+import Dashboard from './pages/DashBoard';
 import ProductDetail from './pages/ProductDetail';
 import ProductsOverview from './pages/ProductsOverview';
 import TradeMonitor from './pages/TradeMonitor';
