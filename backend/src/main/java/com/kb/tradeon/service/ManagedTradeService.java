@@ -5,14 +5,18 @@ import com.kb.tradeon.domain.AppUser;
 import com.kb.tradeon.domain.ManagedTrade;
 import com.kb.tradeon.domain.ManagedTradeHistory;
 import com.kb.tradeon.domain.TradeAlert;
+import com.kb.tradeon.domain.TradeDocumentChecklistItem;
 import com.kb.tradeon.dto.ManagedTradeHistoryResponse;
 import com.kb.tradeon.dto.ManagedTradeRequest;
 import com.kb.tradeon.dto.ManagedTradeResponse;
 import com.kb.tradeon.dto.ManagedTradeStatusResponse;
 import com.kb.tradeon.dto.TradeAlertResponse;
+import com.kb.tradeon.dto.TradeDocumentChecklistItemResponse;
+import com.kb.tradeon.dto.TradeDocumentChecklistUpdateRequest;
 import com.kb.tradeon.repository.ManagedTradeHistoryRepository;
 import com.kb.tradeon.repository.ManagedTradeRepository;
 import com.kb.tradeon.repository.TradeAlertRepository;
+import com.kb.tradeon.repository.TradeDocumentChecklistRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,6 +39,7 @@ public class ManagedTradeService {
     private final ManagedTradeRepository managedTradeRepository;
     private final ManagedTradeHistoryRepository managedTradeHistoryRepository;
     private final TradeAlertRepository tradeAlertRepository;
+    private final TradeDocumentChecklistRepository tradeDocumentChecklistRepository;
     private final EcosClient ecosClient;
     private final AuthService authService;
 
@@ -42,12 +47,14 @@ public class ManagedTradeService {
             ManagedTradeRepository managedTradeRepository,
             ManagedTradeHistoryRepository managedTradeHistoryRepository,
             TradeAlertRepository tradeAlertRepository,
+            TradeDocumentChecklistRepository tradeDocumentChecklistRepository,
             EcosClient ecosClient,
             AuthService authService
     ) {
         this.managedTradeRepository = managedTradeRepository;
         this.managedTradeHistoryRepository = managedTradeHistoryRepository;
         this.tradeAlertRepository = tradeAlertRepository;
+        this.tradeDocumentChecklistRepository = tradeDocumentChecklistRepository;
         this.ecosClient = ecosClient;
         this.authService = authService;
     }
@@ -83,8 +90,7 @@ public class ManagedTradeService {
 
     public ManagedTradeStatusResponse getStatus(String authorizationHeader, Long id) {
         AppUser user = authService.requireUser(authorizationHeader);
-        ManagedTrade trade = managedTradeRepository.findByIdAndUser(id, user)
-                .orElseThrow(() -> new EntityNotFoundException("관리 거래를 찾을 수 없습니다. id=" + id));
+        ManagedTrade trade = findTradeForUser(id, user);
 
         RateSnapshot rates = latestRateSnapshot(trade.getCurrency());
         ManagedTradeStatusResponse status = buildStatus(trade, rates.currentRate(), rates.previousRate());
@@ -109,8 +115,7 @@ public class ManagedTradeService {
 
     public List<ManagedTradeHistoryResponse> findHistory(String authorizationHeader, Long id) {
         AppUser user = authService.requireUser(authorizationHeader);
-        ManagedTrade trade = managedTradeRepository.findByIdAndUser(id, user)
-                .orElseThrow(() -> new EntityNotFoundException("관리 거래를 찾을 수 없습니다. id=" + id));
+        ManagedTrade trade = findTradeForUser(id, user);
 
         return managedTradeHistoryRepository.findTop30ByTradeOrderBySnapshotDateDesc(trade)
                 .stream()
@@ -135,6 +140,59 @@ public class ManagedTradeService {
         return TradeAlertResponse.from(tradeAlertRepository.save(alert));
     }
 
+    public TradeAlertResponse markAlertUnread(String authorizationHeader, Long alertId) {
+        AppUser user = authService.requireUser(authorizationHeader);
+        TradeAlert alert = tradeAlertRepository.findByIdAndUser(alertId, user)
+                .orElseThrow(() -> new EntityNotFoundException("알림을 찾을 수 없습니다. id=" + alertId));
+        alert.markUnread();
+        return TradeAlertResponse.from(tradeAlertRepository.save(alert));
+    }
+
+    public void deleteAlert(String authorizationHeader, Long alertId) {
+        AppUser user = authService.requireUser(authorizationHeader);
+        TradeAlert alert = tradeAlertRepository.findByIdAndUser(alertId, user)
+                .orElseThrow(() -> new EntityNotFoundException("알림을 찾을 수 없습니다. id=" + alertId));
+        tradeAlertRepository.delete(alert);
+    }
+
+    public List<TradeDocumentChecklistItemResponse> findDocumentChecklist(
+            String authorizationHeader,
+            Long tradeId,
+            String productKey
+    ) {
+        AppUser user = authService.requireUser(authorizationHeader);
+        ManagedTrade trade = findTradeForUser(tradeId, user);
+        return tradeDocumentChecklistRepository.findByUserAndTradeAndProductKeyOrderByDocumentName(user, trade, productKey)
+                .stream()
+                .map(TradeDocumentChecklistItemResponse::from)
+                .toList();
+    }
+
+    public TradeDocumentChecklistItemResponse updateDocumentChecklist(
+            String authorizationHeader,
+            Long tradeId,
+            TradeDocumentChecklistUpdateRequest request
+    ) {
+        AppUser user = authService.requireUser(authorizationHeader);
+        ManagedTrade trade = findTradeForUser(tradeId, user);
+        TradeDocumentChecklistItem item = tradeDocumentChecklistRepository
+                .findByUserAndTradeAndProductKeyAndDocumentName(user, trade, request.productKey(), request.documentName())
+                .map(existing -> {
+                    existing.update(request.checked(), request.productName());
+                    return existing;
+                })
+                .orElseGet(() -> new TradeDocumentChecklistItem(
+                        user,
+                        trade,
+                        request.productKey(),
+                        request.productName(),
+                        request.documentName(),
+                        request.checked()
+                ));
+
+        return TradeDocumentChecklistItemResponse.from(tradeDocumentChecklistRepository.save(item));
+    }
+
     public int refreshAllTradeStatuses() {
         Map<String, RateSnapshot> rateSnapshots = new ConcurrentHashMap<>();
         List<ManagedTrade> trades = managedTradeRepository.findAllByOrderByCreatedAtDesc();
@@ -148,10 +206,17 @@ public class ManagedTradeService {
 
     public void delete(String authorizationHeader, Long id) {
         AppUser user = authService.requireUser(authorizationHeader);
-        ManagedTrade trade = managedTradeRepository.findByIdAndUser(id, user)
-                .orElseThrow(() -> new EntityNotFoundException("관리 거래를 찾을 수 없습니다. id=" + id));
+        ManagedTrade trade = findTradeForUser(id, user);
         log.info("managed trade deleted. tradeId={}, user={}", id, user.getUsername());
+        tradeDocumentChecklistRepository.deleteByTrade(trade);
+        tradeAlertRepository.deleteByTrade(trade);
+        managedTradeHistoryRepository.deleteByTrade(trade);
         managedTradeRepository.delete(trade);
+    }
+
+    private ManagedTrade findTradeForUser(Long id, AppUser user) {
+        return managedTradeRepository.findByIdAndUser(id, user)
+                .orElseThrow(() -> new EntityNotFoundException("관리 거래를 찾을 수 없습니다. id=" + id));
     }
 
     private void persistMonitoringResult(ManagedTrade trade, ManagedTradeStatusResponse status) {

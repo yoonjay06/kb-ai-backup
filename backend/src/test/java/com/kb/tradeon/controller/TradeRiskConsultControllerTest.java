@@ -59,7 +59,9 @@ class TradeRiskConsultControllerTest {
                                 "신청 가능성 높음",
                                 List.of("계약서를 보유하고 있어 기본 거래 증빙이 가능합니다."),
                                 List.of(),
-                                List.of("수출입계약서", "사업자등록증")
+                                List.of("수출입계약서", "사업자등록증"),
+                                90,
+                                "필수 조건이 대부분 충족되어 상담/신청 준비 단계로 볼 수 있습니다."
                         )),
                         false,
                         List.of(new HedgeScenarioResponse("30% forward", 30, -2600000L, 3100000L, null)),
@@ -92,6 +94,8 @@ class TradeRiskConsultControllerTest {
                 .andExpect(jsonPath("$.actionItems[0]").value("선물환 만기일 확인"))
                 .andExpect(jsonPath("$.recommendedProducts[0].applicationLikelihood").value("신청 가능성 높음"))
                 .andExpect(jsonPath("$.recommendedProducts[0].documentChecklist[0]").value("수출입계약서"))
+                .andExpect(jsonPath("$.recommendedProducts[0].readinessScore").value(90))
+                .andExpect(jsonPath("$.recommendedProducts[0].nextStep").value("필수 조건이 대부분 충족되어 상담/신청 준비 단계로 볼 수 있습니다."))
                 .andExpect(jsonPath("$.llmFallback").value(false))
                 .andExpect(jsonPath("$.hedgeScenarios[0].label").value("30% forward"))
                 .andExpect(jsonPath("$.hedgeScenarios[0].hedgeRatioPct").value(30))

@@ -171,6 +171,50 @@ export async function markTradeAlertRead(alertId) {
     return response.json();
 }
 
+export async function markTradeAlertUnread(alertId) {
+    const response = await fetch(`${API_BASE_URL}/api/trades/alerts/${alertId}/unread`, {
+        method: 'POST',
+        headers: authHeaders(),
+    });
+    if (!response.ok) {
+        throw await parseError(response, '알림 읽지 않음 처리에 실패했습니다.');
+    }
+    return response.json();
+}
+
+export async function deleteTradeAlert(alertId) {
+    const response = await fetch(`${API_BASE_URL}/api/trades/alerts/${alertId}`, {
+        method: 'DELETE',
+        headers: authHeaders(),
+    });
+    if (!response.ok) {
+        throw await parseError(response, '알림 삭제에 실패했습니다.');
+    }
+}
+
+export async function fetchTradeDocumentChecklist(tradeId, productKey) {
+    const params = new URLSearchParams({ productKey: String(productKey) });
+    const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}/document-checklist?${params}`, {
+        headers: authHeaders(),
+    });
+    if (!response.ok) {
+        throw await parseError(response, '서류 체크리스트 조회에 실패했습니다.');
+    }
+    return response.json();
+}
+
+export async function updateTradeDocumentChecklist(tradeId, payload) {
+    const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}/document-checklist`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+        throw await parseError(response, '서류 체크 상태 저장에 실패했습니다.');
+    }
+    return response.json();
+}
+
 export async function refreshManagedTradeStatuses() {
     const response = await fetch(`${API_BASE_URL}/api/trades/refresh-statuses`, { method: 'POST' });
     if (!response.ok) {
@@ -224,6 +268,8 @@ function mapTradeRiskResponse(result) {
             eligibility_reasons: product.eligibilityReasons ?? [],
             missing_conditions: product.missingConditions ?? [],
             document_checklist: product.documentChecklist ?? [],
+            readiness_score: product.readinessScore,
+            next_step: product.nextStep,
         })),
         // ⚠️ 여기가 빠져있던 부분 — 헤지 시나리오 비교 매핑 추가
         hedge_scenarios: (result.hedgeScenarios ?? []).map((s) => ({

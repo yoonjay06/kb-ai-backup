@@ -33,7 +33,13 @@ public record ProductRecommendationResponse(
         List<String> missingConditions,
 
         @Schema(description = "필요 서류 체크리스트")
-        List<String> documentChecklist
+        List<String> documentChecklist,
+
+        @Schema(description = "신청 준비 점수", example = "85")
+        int readinessScore,
+
+        @Schema(description = "다음 실행 제안", example = "필수 서류를 갖춘 뒤 은행 상담을 진행하세요.")
+        String nextStep
 ) {
     public static ProductRecommendationResponse from(TradeFinanceProduct product) {
         return from(product, ProductEligibilityCriteria.defaultCriteria());
@@ -50,7 +56,9 @@ public record ProductRecommendationResponse(
                 decision.label(),
                 decision.reasons(),
                 decision.missingConditions(),
-                documentChecklist(product)
+                documentChecklist(product),
+                decision.readinessScore(),
+                decision.nextStep()
         );
     }
 
@@ -107,12 +115,30 @@ public record ProductRecommendationResponse(
         List<String> distinctMissing = missing.stream().distinct().toList();
         if (distinctMissing.isEmpty()) {
             reasons.add("현재 입력 조건 기준으로 우선 상담 대상입니다.");
-            return new EligibilityDecision("신청 가능성 높음", reasons, List.of());
+            return new EligibilityDecision(
+                    "신청 가능성 높음",
+                    reasons,
+                    List.of(),
+                    90,
+                    "필수 조건이 대부분 충족되어 상담/신청 준비 단계로 볼 수 있습니다."
+            );
         }
         if (distinctMissing.size() <= 2) {
-            return new EligibilityDecision("조건 추가 필요", reasons, distinctMissing);
+            return new EligibilityDecision(
+                    "조건 추가 필요",
+                    reasons,
+                    distinctMissing,
+                    65,
+                    "보완 조건을 먼저 준비한 뒤 신청 가능성을 다시 확인하세요."
+            );
         }
-        return new EligibilityDecision("현재 정보 부족", reasons, distinctMissing);
+        return new EligibilityDecision(
+                "현재 정보 부족",
+                reasons,
+                distinctMissing,
+                35,
+                "거래 증빙과 결제 조건을 먼저 확정해야 합니다."
+        );
     }
 
     private static List<String> documentChecklist(TradeFinanceProduct product) {
@@ -132,6 +158,12 @@ public record ProductRecommendationResponse(
         return List.of("사업자등록증", "수출입계약서", "매출 또는 재무자료", "결제 예정일 자료");
     }
 
-    private record EligibilityDecision(String label, List<String> reasons, List<String> missingConditions) {
+    private record EligibilityDecision(
+            String label,
+            List<String> reasons,
+            List<String> missingConditions,
+            int readinessScore,
+            String nextStep
+    ) {
     }
 }

@@ -14,6 +14,8 @@ public interface TradeAlertRepository extends JpaRepository<TradeAlert, Long> {
 
     Optional<TradeAlert> findByIdAndUser(Long id, AppUser user);
 
+    void deleteByTrade(ManagedTrade trade);
+
     boolean existsByTradeAndAlertTypeAndCreatedAtBetween(
             ManagedTrade trade,
             String alertType,

@@ -4,6 +4,7 @@ import com.kb.tradeon.dto.ManagedTradeResponse;
 import com.kb.tradeon.dto.ManagedTradeStatusResponse;
 import com.kb.tradeon.dto.ManagedTradeHistoryResponse;
 import com.kb.tradeon.dto.TradeAlertResponse;
+import com.kb.tradeon.dto.TradeDocumentChecklistItemResponse;
 import com.kb.tradeon.service.ManagedTradeService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +24,7 @@ import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -130,6 +132,68 @@ class ManagedTradeControllerTest {
                 .andExpect(jsonPath("$.read").value(true));
 
         verify(managedTradeService).markAlertRead(AUTH_HEADER, 7L);
+    }
+
+    @Test
+    void marksTradeAlertUnread() throws Exception {
+        given(managedTradeService.markAlertUnread(AUTH_HEADER, 7L))
+                .willReturn(new TradeAlertResponse(7L, 1L, "LOSS_LIMIT", "alert message", false, LocalDateTime.now()));
+
+        mockMvc.perform(post("/api/trades/alerts/7/unread").header("Authorization", AUTH_HEADER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(7))
+                .andExpect(jsonPath("$.read").value(false));
+
+        verify(managedTradeService).markAlertUnread(AUTH_HEADER, 7L);
+    }
+
+    @Test
+    void deletesTradeAlert() throws Exception {
+        mockMvc.perform(delete("/api/trades/alerts/7").header("Authorization", AUTH_HEADER))
+                .andExpect(status().isOk());
+
+        verify(managedTradeService).deleteAlert(AUTH_HEADER, 7L);
+    }
+
+    @Test
+    void returnsDocumentChecklist() throws Exception {
+        LocalDateTime updatedAt = LocalDateTime.now();
+        given(managedTradeService.findDocumentChecklist(AUTH_HEADER, 1L, "fx-insurance"))
+                .willReturn(List.of(new TradeDocumentChecklistItemResponse(2L, 1L, "fx-insurance", "환변동보험", "수출입계약서", true, updatedAt)));
+
+        mockMvc.perform(get("/api/trades/1/document-checklist")
+                        .queryParam("productKey", "fx-insurance")
+                        .header("Authorization", AUTH_HEADER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].productKey").value("fx-insurance"))
+                .andExpect(jsonPath("$[0].documentName").value("수출입계약서"))
+                .andExpect(jsonPath("$[0].checked").value(true));
+
+        verify(managedTradeService).findDocumentChecklist(AUTH_HEADER, 1L, "fx-insurance");
+    }
+
+    @Test
+    void updatesDocumentChecklist() throws Exception {
+        LocalDateTime updatedAt = LocalDateTime.now();
+        given(managedTradeService.updateDocumentChecklist(eq(AUTH_HEADER), eq(1L), any()))
+                .willReturn(new TradeDocumentChecklistItemResponse(2L, 1L, "fx-insurance", "환변동보험", "수출입계약서", true, updatedAt));
+
+        mockMvc.perform(put("/api/trades/1/document-checklist")
+                        .header("Authorization", AUTH_HEADER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "productKey": "fx-insurance",
+                                  "productName": "환변동보험",
+                                  "documentName": "수출입계약서",
+                                  "checked": true
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.productKey").value("fx-insurance"))
+                .andExpect(jsonPath("$.checked").value(true));
+
+        verify(managedTradeService).updateDocumentChecklist(eq(AUTH_HEADER), eq(1L), any());
     }
 
     @Test

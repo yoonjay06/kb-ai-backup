@@ -8,6 +8,7 @@ import ProductDetail from './pages/ProductDetail';
 import ProductsOverview from './pages/ProductsOverview';
 import TradeMonitor from './pages/TradeMonitor';
 import AuthPage from './pages/AuthPage';
+import AlertInbox from './pages/AlertInbox';
 
 function App() {
     return (
@@ -18,6 +19,7 @@ function App() {
                     <Route path="/new" element={<InputForm />} />
                     <Route path="/dashboard" element={<Dashboard />} />
                     <Route path="/trades" element={<TradeMonitor />} />
+                    <Route path="/alerts" element={<AlertInbox />} />
                     <Route path="/products" element={<ProductsOverview />} />
                     <Route path="/product/:id" element={<ProductDetail />} />
                     <Route path="/login" element={<AuthPage mode="login" />} />

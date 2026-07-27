@@ -12,4 +12,6 @@ public interface ManagedTradeHistoryRepository extends JpaRepository<ManagedTrad
     Optional<ManagedTradeHistory> findByTradeAndSnapshotDate(ManagedTrade trade, LocalDate snapshotDate);
 
     List<ManagedTradeHistory> findTop30ByTradeOrderBySnapshotDateDesc(ManagedTrade trade);
+
+    void deleteByTrade(ManagedTrade trade);
 }

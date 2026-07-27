@@ -10,6 +10,7 @@ import com.kb.tradeon.dto.ManagedTradeStatusResponse;
 import com.kb.tradeon.repository.ManagedTradeHistoryRepository;
 import com.kb.tradeon.repository.ManagedTradeRepository;
 import com.kb.tradeon.repository.TradeAlertRepository;
+import com.kb.tradeon.repository.TradeDocumentChecklistRepository;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -32,6 +33,7 @@ class ManagedTradeServiceTest {
     private final ManagedTradeRepository managedTradeRepository = mock(ManagedTradeRepository.class);
     private final ManagedTradeHistoryRepository managedTradeHistoryRepository = mock(ManagedTradeHistoryRepository.class);
     private final TradeAlertRepository tradeAlertRepository = mock(TradeAlertRepository.class);
+    private final TradeDocumentChecklistRepository tradeDocumentChecklistRepository = mock(TradeDocumentChecklistRepository.class);
     private final EcosClient ecosClient = mock(EcosClient.class);
     private final AuthService authService = mock(AuthService.class);
     private final AppUser user = new AppUser("testuser", "테스트 사용자", "hash", UserRole.USER);
@@ -39,6 +41,7 @@ class ManagedTradeServiceTest {
             managedTradeRepository,
             managedTradeHistoryRepository,
             tradeAlertRepository,
+            tradeDocumentChecklistRepository,
             ecosClient,
             authService
     );

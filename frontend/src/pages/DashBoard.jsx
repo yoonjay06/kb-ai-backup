@@ -122,6 +122,7 @@ export default function Dashboard() {
     const displayedActions = managedStatus?.todayActions?.length ? managedStatus.todayActions : action_items;
     const displayedExposure = managedStatus?.estimatedLossKrw ?? risk_exposure.amount_krw;
     const displayedCurrentRate = managedStatus?.currentRate ?? volatility_analysis.current_rate;
+    const managedTradeId = inputData?.managedTradeId ?? inputData?.tradeId;
     const displayProducts = (matched_products ?? []).map(mergeTradeFinanceProduct);
     const hedgeScenarios = data.hedge_scenarios ?? [];
     const historyChartData = tradeHistory.map((item) => ({
@@ -255,11 +256,19 @@ export default function Dashboard() {
 
             <SectionTitle>신청 가능성 기준 추천 상품</SectionTitle>
             {displayProducts.map((product) => (
-                <ProductCard key={product.name} onClick={() => navigate(tradeFinanceProductPath(product), { state: product })}>
+                <ProductCard
+                    key={product.name}
+                    onClick={() => navigate(tradeFinanceProductPath(product), { state: { ...product, managedTradeId } })}
+                >
                     <ProductTop>
                         <ProductName>{product.name}</ProductName>
                         <Likelihood>{product.application_likelihood}</Likelihood>
                     </ProductTop>
+                    {product.readiness_score !== undefined && (
+                        <ReadinessLine>
+                            신청 준비도 {product.readiness_score}점 · {product.next_step}
+                        </ReadinessLine>
+                    )}
                     <CardSub>{product.eligible_note}</CardSub>
                     {(product.missing_conditions ?? []).length > 0 && (
                         <MissingText>보완 필요: {product.missing_conditions.join(', ')}</MissingText>
@@ -526,6 +535,13 @@ const Likelihood = styled.span`
     border-radius: 999px;
     color: var(--success-text);
     background: var(--success-bg);
+`;
+
+const ReadinessLine = styled.p`
+    margin: 6px 0;
+    color: var(--text-h);
+    font-size: 12px;
+    line-height: 1.5;
 `;
 
 const ChecklistPreview = styled.ul`

@@ -5,9 +5,7 @@ import styled from 'styled-components';
 import {
     deleteManagedTrade,
     fetchManagedTradeStatuses,
-    fetchTradeAlerts,
     getStoredAuth,
-    markTradeAlertRead,
     refreshManagedTradeStatuses,
 } from '../services/api';
 
@@ -50,16 +48,14 @@ function toDashboardState(trade) {
 export default function TradeMonitor() {
     const navigate = useNavigate();
     const [trades, setTrades] = useState([]);
-    const [alerts, setAlerts] = useState([]);
     const [status, setStatus] = useState('idle');
     const [auth] = useState(() => getStoredAuth());
 
     const loadTrades = () => {
         setStatus('loading');
-        Promise.all([fetchManagedTradeStatuses(), fetchTradeAlerts()])
-            .then(([tradeStatuses, tradeAlerts]) => {
+        fetchManagedTradeStatuses()
+            .then((tradeStatuses) => {
                 setTrades(tradeStatuses);
-                setAlerts(tradeAlerts);
                 setStatus('success');
             })
             .catch(() => {
@@ -93,16 +89,6 @@ export default function TradeMonitor() {
         }
     };
 
-    const handleReadAlert = async (event, alert) => {
-        event.stopPropagation();
-        try {
-            const updated = await markTradeAlertRead(alert.id);
-            setAlerts((current) => current.map((item) => (item.id === updated.id ? updated : item)));
-        } catch {
-            window.alert('알림 읽음 처리에 실패했습니다.');
-        }
-    };
-
     const handleDelete = async (event, trade) => {
         event.stopPropagation();
         if (!window.confirm('\uC774 \uAC70\uB798\uB97C \uC0AD\uC81C\uD560\uAE4C\uC694?')) {
@@ -129,30 +115,6 @@ export default function TradeMonitor() {
                     <PrimaryButton type="button" onClick={() => navigate('/new')}>거래 등록</PrimaryButton>
                 </ButtonGroup>
             </HeaderRow>
-
-            {alerts.length > 0 && (
-                <AlertPanel>
-                    <AlertHeader>
-                        <strong>환율 알림</strong>
-                        <span>최근 {alerts.length}건</span>
-                    </AlertHeader>
-                    <AlertList>
-                        {alerts.slice(0, 3).map((alert) => (
-                            <AlertItem key={alert.id} $read={alert.read} onClick={() => {
-                                const trade = trades.find((item) => item.tradeId === alert.tradeId);
-                                if (trade) openAnalysis(trade);
-                            }}>
-                                <span>{alert.message}</span>
-                                {!alert.read && (
-                                    <AlertReadButton type="button" onClick={(event) => handleReadAlert(event, alert)}>
-                                        읽음
-                                    </AlertReadButton>
-                                )}
-                            </AlertItem>
-                        ))}
-                    </AlertList>
-                </AlertPanel>
-            )}
 
             {status === 'loading' && <MutedText>거래 현황을 불러오는 중입니다.</MutedText>}
             {status === 'error' && <MutedText>거래 현황을 불러오지 못했습니다.</MutedText>}
@@ -198,11 +160,6 @@ const ButtonGroup = styled.div`display: flex; gap: 8px; flex-shrink: 0;`;
 const OutlineButton = styled.button`border: 1px solid var(--border); border-radius: var(--radius-button); background: var(--bg); color: var(--text-h); padding: 8px 11px; cursor: pointer;`;
 const PrimaryButton = styled(OutlineButton)`border-color: var(--accent); background: var(--accent); color: white;`;
 const MutedText = styled.p`font-size: 13px; color: var(--text);`;
-const AlertPanel = styled.section`border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--bg-surface); padding: 0.75rem; margin-bottom: 1rem;`;
-const AlertHeader = styled.div`display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; strong { color: var(--text-h); font-size: 13px; } span { color: var(--text); font-size: 12px; }`;
-const AlertList = styled.div`display: grid; gap: 6px;`;
-const AlertItem = styled.div`display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-button); background: ${(props) => (props.$read ? 'var(--bg)' : 'var(--warning-bg)')}; color: var(--text-h); padding: 7px 9px; cursor: pointer; span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }`;
-const AlertReadButton = styled.button`flex-shrink: 0; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--text); font-size: 11px; padding: 2px 7px; cursor: pointer;`;
 const EmptyBox = styled.div`border: 1px solid var(--border); border-radius: var(--radius-card); padding: 1rem; color: var(--text); background: var(--bg-surface); strong, span { display: block; } strong { color: var(--text-h); margin-bottom: 4px; }`;
 const TradeList = styled.div`display: grid; gap: 0.6rem;`;
 const TradeCard = styled.div`width: 100%; text-align: left; border: 1px solid var(--border); border-left: 4px solid ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--border)'}; border-radius: var(--radius-card); padding: 0.75rem; background: var(--bg); cursor: pointer; &:hover { border-color: ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--accent)'}; }`;

@@ -57,4 +57,8 @@ public class TradeAlert {
             readAt = LocalDateTime.now();
         }
     }
+
+    public void markUnread() {
+        readAt = null;
+    }
 }

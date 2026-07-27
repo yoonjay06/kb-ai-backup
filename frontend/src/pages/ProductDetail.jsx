@@ -1,7 +1,9 @@
 // src/pages/ProductDetail.jsx
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { mergeTradeFinanceProduct } from '../data/tradeFinanceProducts';
+import { fetchTradeDocumentChecklist, getStoredAuth, updateTradeDocumentChecklist } from '../services/api';
 
 const tradeTypeLabel = {
     export: '수출',
@@ -14,6 +16,47 @@ export default function ProductDetail() {
     const navigate = useNavigate();
     const { id } = useParams();
     const product = mergeTradeFinanceProduct(location.state ?? { id });
+    const managedTradeId = location.state?.managedTradeId;
+    const productKey = String(product?.id ?? product?.name ?? id);
+    const [savedDocuments, setSavedDocuments] = useState([]);
+    const auth = getStoredAuth();
+    const canSaveChecklist = Boolean(auth && managedTradeId && product?.name);
+
+    useEffect(() => {
+        if (!canSaveChecklist) {
+            return;
+        }
+        fetchTradeDocumentChecklist(managedTradeId, productKey)
+            .then(setSavedDocuments)
+            .catch(() => setSavedDocuments([]));
+    }, [canSaveChecklist, managedTradeId, productKey]);
+
+    const checkedDocumentNames = useMemo(
+        () => new Set(savedDocuments.filter((item) => item.checked).map((item) => item.documentName)),
+        [savedDocuments]
+    );
+
+    const checkedCount = checkedDocumentNames.size;
+    const documentCount = product?.document_checklist?.length ?? 0;
+
+    const toggleDocument = async (documentName) => {
+        if (!canSaveChecklist) {
+            return;
+        }
+        const updated = await updateTradeDocumentChecklist(managedTradeId, {
+            productKey,
+            productName: product.name,
+            documentName,
+            checked: !checkedDocumentNames.has(documentName),
+        });
+        setSavedDocuments((current) => {
+            const exists = current.some((item) => item.documentName === updated.documentName);
+            if (exists) {
+                return current.map((item) => (item.documentName === updated.documentName ? updated : item));
+            }
+            return [...current, updated];
+        });
+    };
 
     if (!product?.name) {
         return (
@@ -36,6 +79,7 @@ export default function ProductDetail() {
                     <TradeBadge>{tradeTypeLabel[product.trade_type] ?? '\uC0C1\uD488'}</TradeBadge>
                     <Category>{product.category ?? '\uBB34\uC5ED\uAE08\uC735'}</Category>
                     <Likelihood>{product.application_likelihood ?? '\uC870\uAC74 \uD655\uC778 \uD544\uC694'}</Likelihood>
+                    {product.readiness_score !== undefined && <ScoreBadge>{product.readiness_score}점</ScoreBadge>}
                 </MetaRow>
                 <ProductName>{product.name}</ProductName>
                 <Description>{product.description}</Description>
@@ -85,11 +129,26 @@ export default function ProductDetail() {
 
                 <WideSection>
                     <SectionTitle>필요 서류 체크리스트</SectionTitle>
+                    {canSaveChecklist && (
+                        <ProgressText>
+                            준비 완료 {checkedCount}/{documentCount}
+                        </ProgressText>
+                    )}
                     <DocumentGrid>
                         {(product.document_checklist ?? []).map((item) => (
-                            <DocumentItem key={item}>{item}</DocumentItem>
+                            <DocumentItem
+                                as={canSaveChecklist ? 'button' : 'div'}
+                                type={canSaveChecklist ? 'button' : undefined}
+                                key={item}
+                                $checked={checkedDocumentNames.has(item)}
+                                onClick={canSaveChecklist ? () => toggleDocument(item) : undefined}
+                            >
+                                <CheckBox $checked={checkedDocumentNames.has(item)}>{checkedDocumentNames.has(item) ? '✓' : ''}</CheckBox>
+                                <span>{item}</span>
+                            </DocumentItem>
                         ))}
                     </DocumentGrid>
+                    {product.next_step && <NextStep>{product.next_step}</NextStep>}
                 </WideSection>
 
                 <WideSection>
@@ -169,6 +228,15 @@ const Likelihood = styled.span`
     background: var(--success-bg);
 `;
 
+const ScoreBadge = styled.span`
+    font-size: 12px;
+    font-weight: 800;
+    padding: 4px 9px;
+    border-radius: 999px;
+    color: var(--warning-text);
+    background: var(--warning-bg);
+`;
+
 const ProductName = styled.h1`
     font-size: clamp(26px, 4vw, 34px);
     line-height: 1.18;
@@ -234,12 +302,53 @@ const DocumentGrid = styled.div`
 `;
 
 const DocumentItem = styled.div`
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 10px 12px;
     font-size: 13px;
     color: var(--text-h);
+    background: ${(props) => (props.$checked ? 'var(--success-bg)' : 'var(--bg)')};
+    cursor: ${(props) => (props.as === 'button' ? 'pointer' : 'default')};
+
+    &:hover {
+        border-color: ${(props) => (props.as === 'button' ? 'var(--accent)' : 'var(--border)')};
+    }
+`;
+
+const CheckBox = styled.span`
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    border: 1px solid ${(props) => (props.$checked ? 'var(--success-text)' : 'var(--border)')};
+    border-radius: 4px;
+    color: var(--success-text);
+    font-size: 11px;
+    font-weight: 800;
     background: var(--bg);
+`;
+
+const ProgressText = styled.p`
+    margin: -4px 0 10px;
+    font-size: 12px;
+    color: var(--text);
+`;
+
+const NextStep = styled.p`
+    margin-top: 10px;
+    border-radius: var(--radius-button);
+    background: var(--bg);
+    padding: 10px 12px;
+    color: var(--text-h);
+    font-size: 13px;
+    line-height: 1.55;
 `;
 
 const MutedText = styled.p`

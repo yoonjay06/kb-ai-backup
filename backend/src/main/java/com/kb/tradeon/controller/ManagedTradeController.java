@@ -5,6 +5,8 @@ import com.kb.tradeon.dto.ManagedTradeRequest;
 import com.kb.tradeon.dto.ManagedTradeResponse;
 import com.kb.tradeon.dto.ManagedTradeStatusResponse;
 import com.kb.tradeon.dto.TradeAlertResponse;
+import com.kb.tradeon.dto.TradeDocumentChecklistItemResponse;
+import com.kb.tradeon.dto.TradeDocumentChecklistUpdateRequest;
 import com.kb.tradeon.service.ManagedTradeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -13,9 +15,11 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -84,6 +88,44 @@ public class ManagedTradeController {
             @PathVariable Long alertId
     ) {
         return managedTradeService.markAlertRead(authorizationHeader, alertId);
+    }
+
+    @Operation(summary = "거래 알림 읽지 않음 처리", description = "인앱 거래 알림을 읽지 않음 상태로 변경합니다.")
+    @PostMapping("/alerts/{alertId}/unread")
+    public TradeAlertResponse markAlertUnread(
+            @RequestHeader(value = "Authorization", required = false) String authorizationHeader,
+            @PathVariable Long alertId
+    ) {
+        return managedTradeService.markAlertUnread(authorizationHeader, alertId);
+    }
+
+    @Operation(summary = "거래 알림 삭제", description = "인앱 거래 알림을 삭제합니다.")
+    @DeleteMapping("/alerts/{alertId}")
+    public void deleteAlert(
+            @RequestHeader(value = "Authorization", required = false) String authorizationHeader,
+            @PathVariable Long alertId
+    ) {
+        managedTradeService.deleteAlert(authorizationHeader, alertId);
+    }
+
+    @Operation(summary = "거래별 상품 서류 체크리스트 조회", description = "특정 거래와 상품에 대해 사용자가 체크한 서류 준비 상태를 조회합니다.")
+    @GetMapping("/{id}/document-checklist")
+    public List<TradeDocumentChecklistItemResponse> getDocumentChecklist(
+            @RequestHeader(value = "Authorization", required = false) String authorizationHeader,
+            @PathVariable Long id,
+            @RequestParam String productKey
+    ) {
+        return managedTradeService.findDocumentChecklist(authorizationHeader, id, productKey);
+    }
+
+    @Operation(summary = "거래별 상품 서류 체크리스트 저장", description = "특정 거래와 상품의 서류 준비 체크 상태를 저장합니다.")
+    @PutMapping("/{id}/document-checklist")
+    public TradeDocumentChecklistItemResponse updateDocumentChecklist(
+            @RequestHeader(value = "Authorization", required = false) String authorizationHeader,
+            @PathVariable Long id,
+            @Valid @RequestBody TradeDocumentChecklistUpdateRequest request
+    ) {
+        return managedTradeService.updateDocumentChecklist(authorizationHeader, id, request);
     }
 
     @Operation(summary = "관리 거래 상태 수동 갱신", description = "전체 관리 거래의 현재 상태를 갱신하고 히스토리/알림을 저장합니다.")

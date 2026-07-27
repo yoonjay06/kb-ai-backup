@@ -46,6 +46,9 @@ export default function Header() {
                                     <DropdownName>
                                         {auth.role === 'ADMIN' ? '관리자' : auth.displayName}님
                                     </DropdownName>
+                                    <DropdownLink to="/alerts" onClick={() => setMenuOpen(false)}>
+                                        알림함
+                                    </DropdownLink>
                                     <DropdownButton type="button" onClick={handleLogout}>
                                         로그아웃
                                     </DropdownButton>
@@ -157,6 +160,20 @@ const DropdownName = styled.p`
     font-weight: 600;
     color: var(--text-h);
     margin-bottom: 8px;
+`;
+
+const DropdownLink = styled(Link)`
+    display: block;
+    width: 100%;
+    text-align: left;
+    text-decoration: none;
+    color: var(--text);
+    font-size: 12px;
+    padding: 6px 0;
+
+    &:hover {
+        color: var(--accent);
+    }
 `;
 
 const DropdownButton = styled.button`
