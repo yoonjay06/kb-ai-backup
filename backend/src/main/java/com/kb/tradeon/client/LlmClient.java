@@ -46,13 +46,18 @@ public class LlmClient {
     }
 
     public LlmGenerationResult generateReport(String prompt, String fallbackReport) {
+        return generateReport(prompt, fallbackReport, "");
+    }
+
+    public LlmGenerationResult generateReport(String prompt, String fallbackReport, String verificationFacts) {
         if (apiKey == null || apiKey.isBlank()) {
             log.warn("Gemini API key is blank. using fallback report.");
             return LlmGenerationResult.fallback(fallbackReport);
         }
 
         try {
-            return generateWithToolLoop(prompt);
+            LlmGenerationResult draft = generateWithToolLoop(prompt);
+            return verifyReport(draft, verificationFacts);
         } catch (WebClientResponseException.TooManyRequests e) {
             log.warn("Gemini API rate limit exceeded. using fallback report.", e);
             return LlmGenerationResult.fallback(fallbackReport);
@@ -106,11 +111,19 @@ public class LlmClient {
     }
 
     private Map<String, Object> callGenerateContent(List<Map<String, Object>> contents) {
+        return callGenerateContent(contents, true);
+    }
+
+    private Map<String, Object> callGenerateContentWithoutTools(List<Map<String, Object>> contents) {
+        return callGenerateContent(contents, false);
+    }
+
+    private Map<String, Object> callGenerateContent(List<Map<String, Object>> contents, boolean toolsEnabled) {
         RuntimeException lastException = null;
         for (String candidateModel : candidateModels()) {
             try {
                 log.info("calling Gemini generateContent. model={}", candidateModel);
-                return callGenerateContent(candidateModel, contents);
+                return callGenerateContent(candidateModel, contents, toolsEnabled);
             } catch (WebClientResponseException.NotFound | WebClientResponseException.ServiceUnavailable e) {
                 log.warn("Gemini model failed. model={}, status={}", candidateModel, e.getStatusCode());
                 lastException = e;
@@ -123,15 +136,16 @@ public class LlmClient {
         throw new IllegalStateException("호출 가능한 Gemini 모델이 없습니다.");
     }
 
-    private Map<String, Object> callGenerateContent(String modelName, List<Map<String, Object>> contents) {
-        Map<String, Object> request = Map.of(
-                "contents", contents,
-                "tools", List.of(toolDeclaration()),
-                "generationConfig", Map.of(
-                        "temperature", 0.3,
-                        "maxOutputTokens", 3000
-                )
-        );
+    private Map<String, Object> callGenerateContent(String modelName, List<Map<String, Object>> contents, boolean toolsEnabled) {
+        Map<String, Object> request = new LinkedHashMap<>();
+        request.put("contents", contents);
+        if (toolsEnabled) {
+            request.put("tools", List.of(toolDeclaration()));
+        }
+        request.put("generationConfig", Map.of(
+                "temperature", toolsEnabled ? 0.3 : 0.1,
+                "maxOutputTokens", 3000
+        ));
 
         return webClient.post()
                 .uri("/v1beta/models/{model}:generateContent", modelName)
@@ -141,6 +155,52 @@ public class LlmClient {
                 .bodyToMono(Map.class)
                 .timeout(Duration.ofSeconds(20))
                 .block();
+    }
+
+    private LlmGenerationResult verifyReport(LlmGenerationResult draft, String verificationFacts) {
+        if (verificationFacts == null || verificationFacts.isBlank()) {
+            return draft;
+        }
+
+        try {
+            Map<String, Object> response = callGenerateContentWithoutTools(List.of(
+                    content("user", List.of(Map.of("text", buildVerificationPrompt(draft.text(), verificationFacts))))
+            ));
+            Map<String, Object> modelContent = firstCandidateContent(response);
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> parts = (List<Map<String, Object>>) modelContent.getOrDefault("parts", List.of());
+            String verifiedText = extractText(parts);
+            if (verifiedText.isBlank()) {
+                log.warn("Gemini verifier returned blank text. using draft report.");
+                return draft;
+            }
+
+            List<String> toolCalls = new ArrayList<>(draft.toolCalls());
+            toolCalls.add("verify_report_facts");
+            return new LlmGenerationResult(verifiedText, false, toolCalls);
+        } catch (Exception e) {
+            log.warn("Gemini verifier failed. using draft report. cause={}", failureCause(e), e);
+            return draft;
+        }
+    }
+
+    private String buildVerificationPrompt(String draftReport, String verificationFacts) {
+        return """
+                당신은 KB 무역 환리스크 리포트 검증자입니다.
+                아래 [확정 사실]에 있는 숫자와 문구만 기준으로 [초안 리포트]를 검증하세요.
+
+                규칙:
+                - 초안의 환율, 금액, 변동성, VaR, CVaR, 헤지 비율, 추천 상품 숫자가 확정 사실과 다르면 확정 사실 기준으로 수정하세요.
+                - 확정 사실에 없는 숫자를 새로 만들지 마세요.
+                - 과장된 표현이나 신청 보장 표현은 제거하세요.
+                - 최종 사용자가 볼 한국어 리포트 본문만 반환하세요.
+
+                [확정 사실]
+                %s
+
+                [초안 리포트]
+                %s
+                """.formatted(verificationFacts, draftReport);
     }
 
     private List<String> candidateModels() {

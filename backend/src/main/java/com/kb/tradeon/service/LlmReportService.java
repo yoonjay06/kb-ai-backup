@@ -114,6 +114,9 @@ public class LlmReportService {
                 criteria.daysUntilSettlementOrDefault(),
                 riskMetrics
         );
+        List<ProductRecommendationResponse> productResponses = products.stream()
+                .map(product -> ProductRecommendationResponse.from(product, criteria))
+                .toList();
 
         String fallbackReport = buildFallbackReport(
                 tradeType,
@@ -131,6 +134,23 @@ public class LlmReportService {
                 hedgeRatioPct,
                 actionItems
         );
+        String verificationFacts = buildVerificationFacts(
+                tradeType,
+                tradeAmount,
+                normalizedCurrency,
+                rates,
+                roundedVolatility,
+                riskGrade,
+                expectedRangeMin,
+                expectedRangeMax,
+                estimatedExposureKrw,
+                riskMetrics,
+                hedgeRatioPct,
+                actionItems,
+                strategies,
+                productResponses,
+                riskResponsePlan
+        );
         String prompt = promptBuilder.buildRecommendationPrompt(
                 tradeType,
                 tradeAmount,
@@ -140,12 +160,9 @@ public class LlmReportService {
                 riskGrade,
                 strategies,
                 products
-        );
+        ) + "\n\n[검증 기준 사실]\n" + verificationFacts + "\n위 숫자와 추천 항목은 반드시 그대로 사용하세요.";
 
-        LlmGenerationResult llmResult = llmClient.generateReport(prompt, fallbackReport);
-        List<ProductRecommendationResponse> productResponses = products.stream()
-                .map(product -> ProductRecommendationResponse.from(product, criteria))
-                .toList();
+        LlmGenerationResult llmResult = llmClient.generateReport(prompt, fallbackReport, verificationFacts);
 
         ConsultHistory history = consultHistoryRepository.save(new ConsultHistory(
                 tradeType,
@@ -280,6 +297,74 @@ public class LlmReportService {
         ));
 
         return steps;
+    }
+
+    private String buildVerificationFacts(
+            String tradeType,
+            long tradeAmount,
+            String currency,
+            List<Double> rates,
+            double roundedVolatility,
+            VolatilityService.RiskGrade riskGrade,
+            double expectedRangeMin,
+            double expectedRangeMax,
+            long estimatedExposureKrw,
+            RiskMetricResponse riskMetrics,
+            int hedgeRatioPct,
+            List<String> actionItems,
+            List<String> strategies,
+            List<ProductRecommendationResponse> productResponses,
+            List<RiskResponsePlanStepResponse> riskResponsePlan
+    ) {
+        return """
+                - 거래 유형: %s
+                - 거래 금액: %,d %s
+                - 최신 %s/KRW 환율: %.2f
+                - 환율 데이터 개수: %d
+                - 연환산 변동성: %.2f%%
+                - 위험 등급: %s
+                - 1개월 예상 환율 범위: %.2f원~%.2f원
+                - 예상 환리스크 노출액: %,d원
+                - Historical VaR 신뢰수준: %d%%
+                - VaR 분석 기간: %d일, 추정 거래일: %d일
+                - 1일 VaR/CVaR: %.2f%% / %.2f%%
+                - 결제기간 VaR/CVaR: %.2f%% / %.2f%%
+                - VaR 금액: %,d원
+                - CVaR 금액: %,d원
+                - 권장 헤지 비율: %d%%
+                - 오늘 할 일: %s
+                - 추천 전략: %s
+                - 추천 상품: %s
+                - 리스크 대응 플랜: %s
+                """.formatted(
+                tradeTypeLabel(tradeType),
+                tradeAmount,
+                currency,
+                currency,
+                rates.get(rates.size() - 1),
+                rates.size(),
+                roundedVolatility,
+                riskGrade.getLabel(),
+                expectedRangeMin,
+                expectedRangeMax,
+                estimatedExposureKrw,
+                riskMetrics.confidenceLevelPct(),
+                riskMetrics.horizonDays(),
+                riskMetrics.horizonTradingDays(),
+                riskMetrics.dailyVarPct(),
+                riskMetrics.dailyCvarPct(),
+                riskMetrics.horizonVarPct(),
+                riskMetrics.horizonCvarPct(),
+                riskMetrics.varKrw(),
+                riskMetrics.cvarKrw(),
+                hedgeRatioPct,
+                actionItems,
+                strategies,
+                productResponses.stream().map(ProductRecommendationResponse::name).toList(),
+                riskResponsePlan.stream()
+                        .map(step -> step.phase() + " " + step.action())
+                        .toList()
+        );
     }
 
     private String requiredContractDocument(String tradeType) {
