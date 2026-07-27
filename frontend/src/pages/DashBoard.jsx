@@ -14,6 +14,7 @@ import {
 import { mergeTradeFinanceProduct, tradeFinanceProductPath } from '../data/tradeFinanceProducts';
 import { useDarkMode } from '../hooks/useDarkMode';
 import { calculateDocumentReadinessForProduct } from '../utils/documentReadiness';
+import { getHedgeBadgeText } from '../utils/hedgeRecommendation';
 import { prepareReportLines } from '../utils/reportFormatting';
 
 function formatKrw(value) {
@@ -161,6 +162,7 @@ export default function Dashboard() {
     const displayedActions = managedStatus?.todayActions?.length ? managedStatus.todayActions : action_items;
     const displayedExposure = managedStatus?.estimatedLossKrw ?? risk_exposure.amount_krw;
     const displayedCurrentRate = managedStatus?.currentRate ?? volatility_analysis.current_rate;
+    const displayedHedgeBadge = getHedgeBadgeText(managedStatus, recommended_hedge_ratio_pct);
     const displayProducts = (matched_products ?? []).map(mergeTradeFinanceProduct);
     const hedgeScenarios = data.hedge_scenarios ?? [];
     const reportVerified = Boolean(data.raw?.llmToolCalls?.includes('verify_report_facts'));
@@ -192,7 +194,7 @@ export default function Dashboard() {
                         <CardLabel>현재 판단</CardLabel>
                         <DecisionTitle>{displayedStatusLabel}</DecisionTitle>
                     </div>
-                    <Badge $level={riskLevel}>{recommended_hedge_ratio_pct ?? 0}% 헤지 검토</Badge>
+                    <Badge $level={riskLevel}>{displayedHedgeBadge}</Badge>
                 </DecisionTop>
                 <DecisionText>
                     {managedStatus?.message ??
