@@ -9,13 +9,12 @@ import {
     fetchManagedTradeStatus,
     fetchProfileDocumentChecklist,
     fetchTradeRiskConsult,
-    fetchTradeTodayActions,
     getStoredAuth,
-    updateTradeTodayAction,
 } from '../services/api';
 import { mergeTradeFinanceProduct, tradeFinanceProductPath } from '../data/tradeFinanceProducts';
 import { useDarkMode } from '../hooks/useDarkMode';
 import { calculateDocumentReadinessForProduct } from '../utils/documentReadiness';
+import { prepareReportLines } from '../utils/reportFormatting';
 
 function formatKrw(value) {
     return `${Number(value ?? 0).toLocaleString()}원`;
@@ -32,40 +31,8 @@ function formatSignedKrw(value) {
     return `${amount > 0 ? '+' : '-'}${formatKrw(Math.abs(amount))}`;
 }
 
-function cleanReportLine(line) {
-    return line
-        .replace(/^#{1,6}\s*/, '')
-        .replace(/^\*\s*/, '')
-        .replace(/\*\*/g, '')
-        .trim();
-}
-
-function removeTodayActionSection(lines) {
-    let skipping = false;
-
-    return lines.filter((line) => {
-        const isNumberedHeading = /^\d+\.\s/.test(line);
-        const isTodayActionHeading = /^\d+\.\s*오늘\s*(해야\s*)?할\s*일/.test(line);
-
-        if (isTodayActionHeading) {
-            skipping = true;
-            return false;
-        }
-
-        if (skipping && isNumberedHeading) {
-            skipping = false;
-        }
-
-        return !skipping;
-    });
-}
-
 function ReportContent({ text }) {
-    const lines = String(text ?? '')
-        .split('\n')
-        .map(cleanReportLine)
-        .filter(Boolean);
-    const displayLines = removeTodayActionSection(lines);
+    const displayLines = prepareReportLines(text);
 
     return (
         <ReportText>
@@ -87,7 +54,6 @@ export default function Dashboard() {
     const [managedStatus, setManagedStatus] = useState(null);
     const [tradeHistory, setTradeHistory] = useState([]);
     const [historySummary, setHistorySummary] = useState(null);
-    const [todayActionItems, setTodayActionItems] = useState([]);
     const [profileChecklist, setProfileChecklist] = useState([]);
     const [historyDays, setHistoryDays] = useState(30);
     const [status, setStatus] = useState('loading');
@@ -98,23 +64,20 @@ export default function Dashboard() {
         setManagedStatus(null);
         setTradeHistory([]);
         setHistorySummary(null);
-        setTodayActionItems([]);
         setProfileChecklist([]);
 
         const managedTradeId = inputData?.managedTradeId ?? inputData?.tradeId;
         const statusRequest = managedTradeId ? fetchManagedTradeStatus(managedTradeId) : Promise.resolve(null);
         const historyRequest = managedTradeId ? fetchManagedTradeHistory(managedTradeId, historyDays) : Promise.resolve([]);
         const summaryRequest = managedTradeId ? fetchManagedTradeHistorySummary(managedTradeId) : Promise.resolve(null);
-        const actionsRequest = managedTradeId ? fetchTradeTodayActions(managedTradeId) : Promise.resolve([]);
         const checklistRequest = getStoredAuth() ? fetchProfileDocumentChecklist().catch(() => []) : Promise.resolve([]);
 
-        Promise.all([fetchTradeRiskConsult(inputData), statusRequest, historyRequest, summaryRequest, actionsRequest, checklistRequest])
-            .then(([result, tradeStatus, history, summary, actions, checklist]) => {
+        Promise.all([fetchTradeRiskConsult(inputData), statusRequest, historyRequest, summaryRequest, checklistRequest])
+            .then(([result, tradeStatus, history, summary, checklist]) => {
                 setData(result);
                 setManagedStatus(tradeStatus);
                 setTradeHistory(history);
                 setHistorySummary(summary);
-                setTodayActionItems(actions);
                 setProfileChecklist(checklist);
                 setStatus('success');
             })
@@ -198,7 +161,6 @@ export default function Dashboard() {
     const displayedActions = managedStatus?.todayActions?.length ? managedStatus.todayActions : action_items;
     const displayedExposure = managedStatus?.estimatedLossKrw ?? risk_exposure.amount_krw;
     const displayedCurrentRate = managedStatus?.currentRate ?? volatility_analysis.current_rate;
-    const managedTradeId = inputData?.managedTradeId ?? inputData?.tradeId;
     const displayProducts = (matched_products ?? []).map(mergeTradeFinanceProduct);
     const hedgeScenarios = data.hedge_scenarios ?? [];
     const reportVerified = Boolean(data.raw?.llmToolCalls?.includes('verify_report_facts'));
@@ -208,30 +170,10 @@ export default function Dashboard() {
         change: item.changeFromPreviousKrw ?? 0,
     }));
     const latestHistory = tradeHistory.at(-1);
-    const displayedActionItems = todayActionItems.length
-        ? todayActionItems
-        : (displayedActions ?? []).map((action, index) => ({
-            id: `fallback-${index}`,
-            actionText: action,
-            checked: false,
-        }));
-
-    const handleActionToggle = async (actionItem) => {
-        if (String(actionItem.id).startsWith('fallback-') || !managedTradeId) {
-            return;
-        }
-        const checked = !actionItem.checked;
-        setTodayActionItems((current) => current.map((item) => (
-            item.id === actionItem.id ? { ...item, checked } : item
-        )));
-        try {
-            await updateTradeTodayAction(managedTradeId, actionItem.id, checked);
-        } catch {
-            setTodayActionItems((current) => current.map((item) => (
-                item.id === actionItem.id ? { ...item, checked: actionItem.checked } : item
-            )));
-        }
-    };
+    const displayedActionItems = (displayedActions ?? []).map((action, index) => ({
+        id: `action-${index}`,
+        actionText: action,
+    }));
 
     return (
         <Wrapper>
@@ -259,16 +201,11 @@ export default function Dashboard() {
             </DecisionPanel>
 
             <Card>
-                <CardLabel>오늘 해야 할 일</CardLabel>
+                <CardLabel>해야 할 일</CardLabel>
                 <ActionList>
                     {displayedActionItems.map((action) => (
                         <ActionItem key={action.id}>
-                            <input
-                                type="checkbox"
-                                checked={Boolean(action.checked)}
-                                disabled={String(action.id).startsWith('fallback-')}
-                                onChange={() => handleActionToggle(action)}
-                            />
+                            <ActionMarker />
                             <span>{action.actionText}</span>
                         </ActionItem>
                     ))}
@@ -761,26 +698,29 @@ const ActionList = styled.div`
     gap: 8px;
 `;
 
-const ActionItem = styled.label`
+const ActionItem = styled.div`
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
+    align-items: flex-start;
     gap: 8px;
     border: 1px solid var(--border);
     border-radius: var(--radius-button);
     padding: 9px 10px;
     line-height: 1.5;
 
-    input {
-        width: 16px;
-        height: 16px;
-        accent-color: var(--accent);
-    }
-
     span {
         color: var(--text-h);
         overflow-wrap: anywhere;
     }
+`;
+
+const ActionMarker = styled.span`
+    display: block;
+    width: 7px;
+    height: 7px;
+    margin-top: 7px;
+    border-radius: 999px;
+    background: var(--accent);
 `;
 
 const StrategyList = styled.ul`
@@ -925,11 +865,14 @@ const ReportText = styled.div`
         display: block;
         margin-top: 8px;
         font-size: 14px;
+        font-weight: 800;
         color: var(--text-h);
     }
 
     span {
         display: block;
+        font-size: 13px;
+        font-weight: 400;
         color: var(--text-h);
     }
 `;
