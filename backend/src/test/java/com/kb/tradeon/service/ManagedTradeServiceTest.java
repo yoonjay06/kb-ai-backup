@@ -5,12 +5,15 @@ import com.kb.tradeon.domain.AppUser;
 import com.kb.tradeon.domain.ManagedTrade;
 import com.kb.tradeon.domain.ManagedTradeHistory;
 import com.kb.tradeon.domain.TradeAlert;
+import com.kb.tradeon.domain.TradeTodayActionItem;
 import com.kb.tradeon.domain.UserRole;
 import com.kb.tradeon.dto.ManagedTradeStatusResponse;
 import com.kb.tradeon.repository.ManagedTradeHistoryRepository;
 import com.kb.tradeon.repository.ManagedTradeRepository;
 import com.kb.tradeon.repository.TradeAlertRepository;
 import com.kb.tradeon.repository.TradeDocumentChecklistRepository;
+import com.kb.tradeon.repository.TradeTodayActionRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -34,6 +37,7 @@ class ManagedTradeServiceTest {
     private final ManagedTradeHistoryRepository managedTradeHistoryRepository = mock(ManagedTradeHistoryRepository.class);
     private final TradeAlertRepository tradeAlertRepository = mock(TradeAlertRepository.class);
     private final TradeDocumentChecklistRepository tradeDocumentChecklistRepository = mock(TradeDocumentChecklistRepository.class);
+    private final TradeTodayActionRepository tradeTodayActionRepository = mock(TradeTodayActionRepository.class);
     private final EcosClient ecosClient = mock(EcosClient.class);
     private final AuthService authService = mock(AuthService.class);
     private final AppUser user = new AppUser("testuser", "테스트 사용자", "hash", UserRole.USER);
@@ -42,9 +46,18 @@ class ManagedTradeServiceTest {
             managedTradeHistoryRepository,
             tradeAlertRepository,
             tradeDocumentChecklistRepository,
+            tradeTodayActionRepository,
             ecosClient,
             authService
     );
+
+    @BeforeEach
+    void setUp() {
+        when(tradeTodayActionRepository.findByTradeAndActionDateAndActionText(any(), any(), any()))
+                .thenReturn(Optional.empty());
+        when(tradeTodayActionRepository.save(any(TradeTodayActionItem.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+    }
 
     @Test
     void returnsRiskStatusAndCreatesHistoryAndAlertWhenEstimatedLossExceedsLimit() {
@@ -119,6 +132,7 @@ class ManagedTradeServiceTest {
         service.delete(AUTH_HEADER, 1L);
 
         verify(managedTradeRepository).delete(trade);
+        verify(tradeTodayActionRepository).deleteByTrade(trade);
     }
 
     @Test

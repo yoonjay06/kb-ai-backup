@@ -72,6 +72,10 @@ export async function fetchTradeRiskConsult(formData) {
         hasLetterOfCredit: Boolean(formData.hasLetterOfCredit ?? formData.has_letter_of_credit),
         settlementDateConfirmed: Boolean(formData.settlementDateConfirmed ?? formData.settlement_date_confirmed),
         sme: Boolean(formData.sme),
+        paymentMethodConfirmed: Boolean(formData.paymentMethodConfirmed ?? formData.payment_method_confirmed),
+        repeatTrade: Boolean(formData.repeatTrade ?? formData.repeat_trade),
+        buyerCreditStable: Boolean(formData.buyerCreditStable ?? formData.buyer_credit_stable),
+        collateralAvailable: Boolean(formData.collateralAvailable ?? formData.collateral_available),
     };
 
     const response = await fetch(`${API_BASE_URL}/api/trade-risk-consult`, {
@@ -99,6 +103,7 @@ export async function createManagedTrade(formData) {
         targetRate: toOptionalNumber(formData.targetRate ?? formData.target_rate),
         warningRate: toOptionalNumber(formData.warningRate ?? formData.warning_rate),
         lossLimitKrw: toOptionalNumber(formData.lossLimitKrw ?? formData.loss_limit_krw),
+        alertEnabled: formData.alertEnabled ?? formData.alert_enabled ?? true,
     };
 
     const response = await fetch(`${API_BASE_URL}/api/trades`, {
@@ -140,6 +145,32 @@ export async function fetchManagedTradeStatus(tradeId) {
     return response.json();
 }
 
+export async function updateManagedTrade(tradeId, formData) {
+    const payload = {
+        tradeType: formData.tradeType ?? formData.trade_type,
+        country: formData.country,
+        currency: formData.currency,
+        tradeAmount: Number(formData.tradeAmount ?? formData.trade_amount),
+        settlementDate: formData.settlementDate ?? formData.settlement_date,
+        targetRate: toOptionalNumber(formData.targetRate ?? formData.target_rate),
+        warningRate: toOptionalNumber(formData.warningRate ?? formData.warning_rate),
+        lossLimitKrw: toOptionalNumber(formData.lossLimitKrw ?? formData.loss_limit_krw),
+        alertEnabled: formData.alertEnabled ?? formData.alert_enabled ?? true,
+    };
+
+    const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+        throw await parseError(response, '거래 수정에 실패했습니다.');
+    }
+
+    return response.json();
+}
+
 export async function deleteManagedTrade(tradeId) {
     const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}`, {
         method: 'DELETE',
@@ -152,10 +183,39 @@ export async function deleteManagedTrade(tradeId) {
     }
 }
 
-export async function fetchManagedTradeHistory(tradeId) {
-    const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}/history`, { headers: authHeaders() });
+export async function fetchManagedTradeHistory(tradeId, days = 30) {
+    const params = new URLSearchParams({ days: String(days) });
+    const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}/history?${params}`, { headers: authHeaders() });
     if (!response.ok) {
         throw await parseError(response, '손익 변화 기록 조회에 실패했습니다.');
+    }
+    return response.json();
+}
+
+export async function fetchManagedTradeHistorySummary(tradeId) {
+    const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}/history/summary`, { headers: authHeaders() });
+    if (!response.ok) {
+        throw await parseError(response, '손익 요약 조회에 실패했습니다.');
+    }
+    return response.json();
+}
+
+export async function fetchTradeTodayActions(tradeId) {
+    const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}/today-actions`, { headers: authHeaders() });
+    if (!response.ok) {
+        throw await parseError(response, '오늘 할 일 조회에 실패했습니다.');
+    }
+    return response.json();
+}
+
+export async function updateTradeTodayAction(tradeId, actionId, checked) {
+    const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}/today-actions/${actionId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ checked }),
+    });
+    if (!response.ok) {
+        throw await parseError(response, '오늘 할 일 저장에 실패했습니다.');
     }
     return response.json();
 }

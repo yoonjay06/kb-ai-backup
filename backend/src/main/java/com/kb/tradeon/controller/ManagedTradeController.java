@@ -1,12 +1,15 @@
 package com.kb.tradeon.controller;
 
 import com.kb.tradeon.dto.ManagedTradeHistoryResponse;
+import com.kb.tradeon.dto.ManagedTradeHistorySummaryResponse;
 import com.kb.tradeon.dto.ManagedTradeRequest;
 import com.kb.tradeon.dto.ManagedTradeResponse;
 import com.kb.tradeon.dto.ManagedTradeStatusResponse;
 import com.kb.tradeon.dto.TradeAlertResponse;
 import com.kb.tradeon.dto.TradeDocumentChecklistItemResponse;
 import com.kb.tradeon.dto.TradeDocumentChecklistUpdateRequest;
+import com.kb.tradeon.dto.TradeTodayActionResponse;
+import com.kb.tradeon.dto.TradeTodayActionUpdateRequest;
 import com.kb.tradeon.service.ManagedTradeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -51,6 +54,16 @@ public class ManagedTradeController {
         return managedTradeService.findRecent(authorizationHeader);
     }
 
+    @Operation(summary = "관리 거래 수정", description = "목표환율, 주의환율, 손실한도, 알림 사용 여부 등 관리 거래 조건을 수정합니다.")
+    @PutMapping("/{id}")
+    public ManagedTradeResponse update(
+            @RequestHeader(value = "Authorization", required = false) String authorizationHeader,
+            @PathVariable Long id,
+            @Valid @RequestBody ManagedTradeRequest request
+    ) {
+        return managedTradeService.update(authorizationHeader, id, request);
+    }
+
     @Operation(summary = "최근 관리 거래 상태 목록", description = "로그인 사용자의 거래별 현재 환율 기준 위험 상태를 조회합니다.")
     @GetMapping("/statuses")
     public List<ManagedTradeStatusResponse> findRecentStatuses(@RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
@@ -70,9 +83,39 @@ public class ManagedTradeController {
     @GetMapping("/{id}/history")
     public List<ManagedTradeHistoryResponse> getHistory(
             @RequestHeader(value = "Authorization", required = false) String authorizationHeader,
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "30") int days
+    ) {
+        return managedTradeService.findHistory(authorizationHeader, id, days);
+    }
+
+    @Operation(summary = "관리 거래 손익 요약", description = "현재, 직전, 7일 전, 30일 전 예상 원화금액과 변화액을 조회합니다.")
+    @GetMapping("/{id}/history/summary")
+    public ManagedTradeHistorySummaryResponse getHistorySummary(
+            @RequestHeader(value = "Authorization", required = false) String authorizationHeader,
             @PathVariable Long id
     ) {
-        return managedTradeService.findHistory(authorizationHeader, id);
+        return managedTradeService.getHistorySummary(authorizationHeader, id);
+    }
+
+    @Operation(summary = "오늘 할 일 조회", description = "거래별 오늘 할 일을 체크 상태와 함께 조회합니다.")
+    @GetMapping("/{id}/today-actions")
+    public List<TradeTodayActionResponse> getTodayActions(
+            @RequestHeader(value = "Authorization", required = false) String authorizationHeader,
+            @PathVariable Long id
+    ) {
+        return managedTradeService.findTodayActions(authorizationHeader, id);
+    }
+
+    @Operation(summary = "오늘 할 일 체크 변경", description = "거래별 오늘 할 일의 완료 여부를 저장합니다.")
+    @PutMapping("/{id}/today-actions/{actionId}")
+    public TradeTodayActionResponse updateTodayAction(
+            @RequestHeader(value = "Authorization", required = false) String authorizationHeader,
+            @PathVariable Long id,
+            @PathVariable Long actionId,
+            @Valid @RequestBody TradeTodayActionUpdateRequest request
+    ) {
+        return managedTradeService.updateTodayAction(authorizationHeader, id, actionId, request);
     }
 
     @Operation(summary = "거래 알림 목록", description = "로그인 사용자의 최근 인앱 거래 알림을 조회합니다.")

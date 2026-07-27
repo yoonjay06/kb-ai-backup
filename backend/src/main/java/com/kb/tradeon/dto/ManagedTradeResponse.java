@@ -16,6 +16,7 @@ public record ManagedTradeResponse(
         Double targetRate,
         Double warningRate,
         Long lossLimitKrw,
+        boolean alertEnabled,
         LocalDateTime createdAt
 ) {
 }

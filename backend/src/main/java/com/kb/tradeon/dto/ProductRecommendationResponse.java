@@ -112,6 +112,30 @@ public record ProductRecommendationResponse(
             }
         }
 
+        if (criteria.isPaymentMethodConfirmed()) {
+            reasons.add("결제 방식이 확정되어 상품 심사에 필요한 지급/수령 조건 확인이 가능합니다.");
+        } else if (Boolean.FALSE.equals(criteria.paymentMethodConfirmed())) {
+            missing.add("결제 방식 확정");
+        }
+
+        if (criteria.isRepeatTrade()) {
+            reasons.add("반복 거래 이력이 있어 거래 실적 기반 상담에 유리합니다.");
+        } else if (Boolean.FALSE.equals(criteria.repeatTrade())) {
+            missing.add("기존 거래 실적 또는 신규 거래 사유 확인");
+        }
+
+        if (criteria.isBuyerCreditStable()) {
+            reasons.add("거래 상대방 신용 상태가 양호해 보험/매입 심사에 유리합니다.");
+        } else if (Boolean.FALSE.equals(criteria.buyerCreditStable())) {
+            missing.add("거래 상대방 신용 확인");
+        }
+
+        if (criteria.isCollateralAvailable()) {
+            reasons.add("담보 또는 보증 제공이 가능해 대출성 상품 검토 여지가 높습니다.");
+        } else if (Boolean.FALSE.equals(criteria.collateralAvailable())) {
+            missing.add("담보 또는 보증 대체 조건 확인");
+        }
+
         List<String> distinctMissing = missing.stream().distinct().toList();
         if (distinctMissing.isEmpty()) {
             reasons.add("현재 입력 조건 기준으로 우선 상담 대상입니다.");
@@ -130,6 +154,15 @@ public record ProductRecommendationResponse(
                     distinctMissing,
                     65,
                     "보완 조건을 먼저 준비한 뒤 신청 가능성을 다시 확인하세요."
+            );
+        }
+        if (distinctMissing.size() >= 4) {
+            return new EligibilityDecision(
+                    "현재 부적합",
+                    reasons,
+                    distinctMissing,
+                    30,
+                    "필수 거래 증빙과 결제 조건을 먼저 확정한 뒤 상품 신청 가능성을 다시 확인하세요."
             );
         }
         return new EligibilityDecision(

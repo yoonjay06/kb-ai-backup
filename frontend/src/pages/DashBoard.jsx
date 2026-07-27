@@ -3,12 +3,30 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import styled from 'styled-components';
-import { fetchManagedTradeHistory, fetchManagedTradeStatus, fetchTradeRiskConsult } from '../services/api';
+import {
+    fetchManagedTradeHistory,
+    fetchManagedTradeHistorySummary,
+    fetchManagedTradeStatus,
+    fetchTradeRiskConsult,
+    fetchTradeTodayActions,
+    updateTradeTodayAction,
+} from '../services/api';
 import { mergeTradeFinanceProduct, tradeFinanceProductPath } from '../data/tradeFinanceProducts';
 import { useDarkMode } from '../hooks/useDarkMode';
 
 function formatKrw(value) {
     return `${Number(value ?? 0).toLocaleString()}원`;
+}
+
+function formatSignedKrw(value) {
+    if (value === null || value === undefined) {
+        return '데이터 없음';
+    }
+    const amount = Number(value);
+    if (amount === 0) {
+        return '변화 없음';
+    }
+    return `${amount > 0 ? '+' : '-'}${formatKrw(Math.abs(amount))}`;
 }
 
 function cleanReportLine(line) {
@@ -44,6 +62,9 @@ export default function Dashboard() {
     const [data, setData] = useState(null);
     const [managedStatus, setManagedStatus] = useState(null);
     const [tradeHistory, setTradeHistory] = useState([]);
+    const [historySummary, setHistorySummary] = useState(null);
+    const [todayActionItems, setTodayActionItems] = useState([]);
+    const [historyDays, setHistoryDays] = useState(30);
     const [status, setStatus] = useState('loading');
     const [errorMessage, setErrorMessage] = useState('');
 
@@ -51,16 +72,22 @@ export default function Dashboard() {
         setStatus('loading');
         setManagedStatus(null);
         setTradeHistory([]);
+        setHistorySummary(null);
+        setTodayActionItems([]);
 
         const managedTradeId = inputData?.managedTradeId ?? inputData?.tradeId;
         const statusRequest = managedTradeId ? fetchManagedTradeStatus(managedTradeId) : Promise.resolve(null);
-        const historyRequest = managedTradeId ? fetchManagedTradeHistory(managedTradeId) : Promise.resolve([]);
+        const historyRequest = managedTradeId ? fetchManagedTradeHistory(managedTradeId, historyDays) : Promise.resolve([]);
+        const summaryRequest = managedTradeId ? fetchManagedTradeHistorySummary(managedTradeId) : Promise.resolve(null);
+        const actionsRequest = managedTradeId ? fetchTradeTodayActions(managedTradeId) : Promise.resolve([]);
 
-        Promise.all([fetchTradeRiskConsult(inputData), statusRequest, historyRequest])
-            .then(([result, tradeStatus, history]) => {
+        Promise.all([fetchTradeRiskConsult(inputData), statusRequest, historyRequest, summaryRequest, actionsRequest])
+            .then(([result, tradeStatus, history, summary, actions]) => {
                 setData(result);
                 setManagedStatus(tradeStatus);
                 setTradeHistory(history);
+                setHistorySummary(summary);
+                setTodayActionItems(actions);
                 setStatus('success');
             })
             .catch((err) => {
@@ -73,6 +100,25 @@ export default function Dashboard() {
         loadData();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    const handleHistoryDaysChange = async (days) => {
+        setHistoryDays(days);
+        const managedTradeId = inputData?.managedTradeId ?? inputData?.tradeId;
+        if (!managedTradeId) {
+            return;
+        }
+
+        try {
+            const [history, summary] = await Promise.all([
+                fetchManagedTradeHistory(managedTradeId, days),
+                fetchManagedTradeHistorySummary(managedTradeId),
+            ]);
+            setTradeHistory(history);
+            setHistorySummary(summary);
+        } catch (err) {
+            setErrorMessage(err.message);
+        }
+    };
 
     if (status === 'loading') {
         return (
@@ -131,6 +177,30 @@ export default function Dashboard() {
         change: item.changeFromPreviousKrw ?? 0,
     }));
     const latestHistory = tradeHistory.at(-1);
+    const displayedActionItems = todayActionItems.length
+        ? todayActionItems
+        : (displayedActions ?? []).map((action, index) => ({
+            id: `fallback-${index}`,
+            actionText: action,
+            checked: false,
+        }));
+
+    const handleActionToggle = async (actionItem) => {
+        if (String(actionItem.id).startsWith('fallback-') || !managedTradeId) {
+            return;
+        }
+        const checked = !actionItem.checked;
+        setTodayActionItems((current) => current.map((item) => (
+            item.id === actionItem.id ? { ...item, checked } : item
+        )));
+        try {
+            await updateTradeTodayAction(managedTradeId, actionItem.id, checked);
+        } catch {
+            setTodayActionItems((current) => current.map((item) => (
+                item.id === actionItem.id ? { ...item, checked: actionItem.checked } : item
+            )));
+        }
+    };
 
     return (
         <Wrapper>
@@ -160,8 +230,16 @@ export default function Dashboard() {
             <Card>
                 <CardLabel>오늘 해야 할 일</CardLabel>
                 <ActionList>
-                    {(displayedActions ?? []).map((action) => (
-                        <li key={action}>{action}</li>
+                    {displayedActionItems.map((action) => (
+                        <ActionItem key={action.id}>
+                            <input
+                                type="checkbox"
+                                checked={Boolean(action.checked)}
+                                disabled={String(action.id).startsWith('fallback-')}
+                                onChange={() => handleActionToggle(action)}
+                            />
+                            <span>{action.actionText}</span>
+                        </ActionItem>
                     ))}
                 </ActionList>
             </Card>
@@ -189,10 +267,27 @@ export default function Dashboard() {
             {historyChartData.length > 0 && (
                 <Card>
                     <CardLabel>손익 변화 추적</CardLabel>
+                    <PeriodButtons>
+                        {[7, 30, 90].map((days) => (
+                            <PeriodButton
+                                type="button"
+                                key={days}
+                                $active={historyDays === days}
+                                onClick={() => handleHistoryDaysChange(days)}
+                            >
+                                {days}일
+                            </PeriodButton>
+                        ))}
+                    </PeriodButtons>
                     <HistorySummary>
                         <strong>{formatKrw(latestHistory?.expectedKrwAmount)}</strong>
                         <span>최근 저장 기준 변화 {formatKrw(latestHistory?.changeFromPreviousKrw)}</span>
                     </HistorySummary>
+                    <HistoryStats>
+                        <span>직전 대비 <strong>{formatSignedKrw(historySummary?.changeFromPreviousKrw ?? latestHistory?.changeFromPreviousKrw)}</strong></span>
+                        <span>7일 전 대비 <strong>{formatSignedKrw(historySummary?.changeFromWeekAgoKrw)}</strong></span>
+                        <span>30일 전 대비 <strong>{formatSignedKrw(historySummary?.changeFromMonthAgoKrw)}</strong></span>
+                    </HistoryStats>
                     <ResponsiveContainer width="100%" height={150}>
                         <LineChart data={historyChartData}>
                             <XAxis dataKey="date" tick={{ fontSize: 11, fill: chartTickColor }} axisLine={false} tickLine={false} />
@@ -450,6 +545,50 @@ const HistorySummary = styled.div`
     }
 `;
 
+const PeriodButtons = styled.div`
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    margin: -2px 0 10px;
+`;
+
+const PeriodButton = styled.button`
+    border: 1px solid ${(props) => (props.$active ? 'var(--accent)' : 'var(--border)')};
+    border-radius: 999px;
+    background: ${(props) => (props.$active ? 'var(--accent-bg)' : 'var(--bg)')};
+    color: ${(props) => (props.$active ? 'var(--accent)' : 'var(--text)')};
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    padding: 7px 10px;
+    cursor: pointer;
+`;
+
+const HistoryStats = styled.div`
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 0.75rem;
+
+    span {
+        border: 1px solid var(--border);
+        border-radius: var(--radius-button);
+        color: var(--text);
+        font-size: 12px;
+        padding: 8px;
+    }
+
+    strong {
+        display: block;
+        color: var(--text-h);
+        margin-top: 3px;
+    }
+
+    @media (max-width: 640px) {
+        grid-template-columns: 1fr;
+    }
+`;
+
 const VolatilityValue = styled.span`
     font-size: 26px;
     font-weight: 600;
@@ -478,12 +617,34 @@ const ExposureValue = styled.p`
     margin-bottom: 4px;
 `;
 
-const ActionList = styled.ol`
+const ActionList = styled.div`
     margin: 0;
-    padding-left: 1.2rem;
     color: var(--text-h);
     font-size: 14px;
-    line-height: 1.8;
+    display: grid;
+    gap: 8px;
+`;
+
+const ActionItem = styled.label`
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-button);
+    padding: 9px 10px;
+    line-height: 1.5;
+
+    input {
+        width: 16px;
+        height: 16px;
+        accent-color: var(--accent);
+    }
+
+    span {
+        color: var(--text-h);
+        overflow-wrap: anywhere;
+    }
 `;
 
 const StrategyList = styled.ul`

@@ -17,6 +17,10 @@ const INITIAL_FORM = {
     has_letter_of_credit: false,
     settlement_date_confirmed: true,
     sme: true,
+    payment_method_confirmed: true,
+    repeat_trade: false,
+    buyer_credit_stable: true,
+    collateral_available: false,
 };
 
 const CURRENCY_META = {
@@ -305,6 +309,22 @@ export default function InputForm() {
                     <CheckboxLabel>
                         <input type="checkbox" name="sme" checked={formData.sme} onChange={handleChange} />
                         중소기업
+                    </CheckboxLabel>
+                    <CheckboxLabel>
+                        <input type="checkbox" name="payment_method_confirmed" checked={formData.payment_method_confirmed} onChange={handleChange} />
+                        결제 방식 확정
+                    </CheckboxLabel>
+                    <CheckboxLabel>
+                        <input type="checkbox" name="repeat_trade" checked={formData.repeat_trade} onChange={handleChange} />
+                        반복 거래 이력 있음
+                    </CheckboxLabel>
+                    <CheckboxLabel>
+                        <input type="checkbox" name="buyer_credit_stable" checked={formData.buyer_credit_stable} onChange={handleChange} />
+                        거래 상대방 신용 양호
+                    </CheckboxLabel>
+                    <CheckboxLabel>
+                        <input type="checkbox" name="collateral_available" checked={formData.collateral_available} onChange={handleChange} />
+                        담보 또는 보증 가능
                     </CheckboxLabel>
                 </ChecklistBox>
 

@@ -56,7 +56,11 @@ public class LlmReportService {
                 request.hasLetterOfCredit(),
                 request.settlementDateConfirmed(),
                 request.sme(),
-                request.settlementDate()
+                request.settlementDate(),
+                request.paymentMethodConfirmed(),
+                request.repeatTrade(),
+                request.buyerCreditStable(),
+                request.collateralAvailable()
         );
         return generateReport(request.tradeType(), request.tradeAmount(), normalizeCurrency(request.currency()), criteria);
     }

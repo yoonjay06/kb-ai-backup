@@ -3,8 +3,10 @@ package com.kb.tradeon.controller;
 import com.kb.tradeon.dto.ManagedTradeResponse;
 import com.kb.tradeon.dto.ManagedTradeStatusResponse;
 import com.kb.tradeon.dto.ManagedTradeHistoryResponse;
+import com.kb.tradeon.dto.ManagedTradeHistorySummaryResponse;
 import com.kb.tradeon.dto.TradeAlertResponse;
 import com.kb.tradeon.dto.TradeDocumentChecklistItemResponse;
+import com.kb.tradeon.dto.TradeTodayActionResponse;
 import com.kb.tradeon.service.ManagedTradeService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,7 +45,7 @@ class ManagedTradeControllerTest {
     void createsManagedTrade() throws Exception {
         LocalDate settlementDate = LocalDate.now().plusMonths(2);
         given(managedTradeService.create(eq(AUTH_HEADER), any()))
-                .willReturn(new ManagedTradeResponse(1L, "export", "US", "USD", 100000L, settlementDate, 1480.0, 1450.0, 3000000L, LocalDateTime.now()));
+                .willReturn(new ManagedTradeResponse(1L, "export", "US", "USD", 100000L, settlementDate, 1480.0, 1450.0, 3000000L, true, LocalDateTime.now()));
 
         mockMvc.perform(post("/api/trades")
                         .header("Authorization", AUTH_HEADER)
@@ -63,7 +65,37 @@ class ManagedTradeControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.tradeType").value("export"))
-                .andExpect(jsonPath("$.country").value("US"));
+                .andExpect(jsonPath("$.country").value("US"))
+                .andExpect(jsonPath("$.alertEnabled").value(true));
+    }
+
+    @Test
+    void updatesManagedTrade() throws Exception {
+        LocalDate settlementDate = LocalDate.now().plusMonths(2);
+        given(managedTradeService.update(eq(AUTH_HEADER), eq(1L), any()))
+                .willReturn(new ManagedTradeResponse(1L, "export", "US", "USD", 100000L, settlementDate, 1490.0, 1460.0, 2500000L, false, LocalDateTime.now()));
+
+        mockMvc.perform(put("/api/trades/1")
+                        .header("Authorization", AUTH_HEADER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "tradeType": "export",
+                                  "country": "US",
+                                  "currency": "USD",
+                                  "tradeAmount": 100000,
+                                  "settlementDate": "%s",
+                                  "targetRate": 1490,
+                                  "warningRate": 1460,
+                                  "lossLimitKrw": 2500000,
+                                  "alertEnabled": false
+                                }
+                                """.formatted(settlementDate)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.targetRate").value(1490.0))
+                .andExpect(jsonPath("$.alertEnabled").value(false));
+
+        verify(managedTradeService).update(eq(AUTH_HEADER), eq(1L), any());
     }
 
     @Test
@@ -94,7 +126,7 @@ class ManagedTradeControllerTest {
     @Test
     void returnsManagedTradeHistory() throws Exception {
         LocalDate today = LocalDate.now();
-        given(managedTradeService.findHistory(AUTH_HEADER, 1L))
+        given(managedTradeService.findHistory(AUTH_HEADER, 1L, 30))
                 .willReturn(List.of(new ManagedTradeHistoryResponse(today, 1480.0, 148000000L, -200000L, 300000L, "caution")));
 
         mockMvc.perform(get("/api/trades/1/history").header("Authorization", AUTH_HEADER))
@@ -104,7 +136,41 @@ class ManagedTradeControllerTest {
                 .andExpect(jsonPath("$[0].expectedKrwAmount").value(148000000))
                 .andExpect(jsonPath("$[0].status").value("caution"));
 
-        verify(managedTradeService).findHistory(AUTH_HEADER, 1L);
+        verify(managedTradeService).findHistory(AUTH_HEADER, 1L, 30);
+    }
+
+    @Test
+    void returnsManagedTradeHistorySummary() throws Exception {
+        given(managedTradeService.getHistorySummary(AUTH_HEADER, 1L))
+                .willReturn(new ManagedTradeHistorySummaryResponse(148000000L, 147800000L, 146000000L, 145000000L, 200000L, 2000000L, 3000000L));
+
+        mockMvc.perform(get("/api/trades/1/history/summary").header("Authorization", AUTH_HEADER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.currentExpectedKrwAmount").value(148000000))
+                .andExpect(jsonPath("$.changeFromWeekAgoKrw").value(2000000));
+
+        verify(managedTradeService).getHistorySummary(AUTH_HEADER, 1L);
+    }
+
+    @Test
+    void updatesTodayAction() throws Exception {
+        LocalDate today = LocalDate.now();
+        given(managedTradeService.updateTodayAction(eq(AUTH_HEADER), eq(1L), eq(10L), any()))
+                .willReturn(new TradeTodayActionResponse(10L, 1L, today, "선물환 견적 확인", true));
+
+        mockMvc.perform(put("/api/trades/1/today-actions/10")
+                        .header("Authorization", AUTH_HEADER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "checked": true
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(10))
+                .andExpect(jsonPath("$.checked").value(true));
+
+        verify(managedTradeService).updateTodayAction(eq(AUTH_HEADER), eq(1L), eq(10L), any());
     }
 
     @Test

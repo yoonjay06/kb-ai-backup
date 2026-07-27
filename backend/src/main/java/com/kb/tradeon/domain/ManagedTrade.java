@@ -53,6 +53,9 @@ public class ManagedTrade {
     @Column(name = "loss_limit_krw")
     private Long lossLimitKrw;
 
+    @Column(name = "alert_enabled", nullable = false, columnDefinition = "boolean default true")
+    private boolean alertEnabled = true;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
@@ -76,6 +79,29 @@ public class ManagedTrade {
         this.targetRate = targetRate;
         this.warningRate = warningRate;
         this.lossLimitKrw = lossLimitKrw;
+        this.alertEnabled = true;
         this.createdAt = LocalDateTime.now();
+    }
+
+    public void update(
+            String tradeType,
+            String country,
+            String currency,
+            Long tradeAmount,
+            LocalDate settlementDate,
+            Double targetRate,
+            Double warningRate,
+            Long lossLimitKrw,
+            Boolean alertEnabled
+    ) {
+        this.tradeType = tradeType;
+        this.country = country;
+        this.currency = currency;
+        this.tradeAmount = tradeAmount;
+        this.settlementDate = settlementDate;
+        this.targetRate = targetRate;
+        this.warningRate = warningRate;
+        this.lossLimitKrw = lossLimitKrw;
+        this.alertEnabled = alertEnabled == null || alertEnabled;
     }
 }

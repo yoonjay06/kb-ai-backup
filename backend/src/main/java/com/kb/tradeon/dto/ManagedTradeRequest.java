@@ -44,6 +44,9 @@ public record ManagedTradeRequest(
 
         @Schema(description = "손실 한도 원화", example = "3000000")
         @Positive(message = "lossLimitKrw는 0보다 커야 합니다.")
-        Long lossLimitKrw
+        Long lossLimitKrw,
+
+        @Schema(description = "인앱 알림 사용 여부", example = "true")
+        Boolean alertEnabled
 ) {
 }

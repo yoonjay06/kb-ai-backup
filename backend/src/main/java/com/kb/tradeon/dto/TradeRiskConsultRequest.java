@@ -37,6 +37,18 @@ public record TradeRiskConsultRequest(
         Boolean settlementDateConfirmed,
 
         @Schema(description = "중소기업 여부", example = "true")
-        Boolean sme
+        Boolean sme,
+
+        @Schema(description = "결제 방식 확정 여부", example = "true")
+        Boolean paymentMethodConfirmed,
+
+        @Schema(description = "반복 거래 여부", example = "true")
+        Boolean repeatTrade,
+
+        @Schema(description = "거래 상대방 신용 상태 양호 여부", example = "true")
+        Boolean buyerCreditStable,
+
+        @Schema(description = "담보 또는 보증 제공 가능 여부", example = "false")
+        Boolean collateralAvailable
 ) {
 }

@@ -6,6 +6,8 @@ import com.kb.tradeon.domain.ManagedTrade;
 import com.kb.tradeon.domain.ManagedTradeHistory;
 import com.kb.tradeon.domain.TradeAlert;
 import com.kb.tradeon.domain.TradeDocumentChecklistItem;
+import com.kb.tradeon.domain.TradeTodayActionItem;
+import com.kb.tradeon.dto.ManagedTradeHistorySummaryResponse;
 import com.kb.tradeon.dto.ManagedTradeHistoryResponse;
 import com.kb.tradeon.dto.ManagedTradeRequest;
 import com.kb.tradeon.dto.ManagedTradeResponse;
@@ -13,10 +15,13 @@ import com.kb.tradeon.dto.ManagedTradeStatusResponse;
 import com.kb.tradeon.dto.TradeAlertResponse;
 import com.kb.tradeon.dto.TradeDocumentChecklistItemResponse;
 import com.kb.tradeon.dto.TradeDocumentChecklistUpdateRequest;
+import com.kb.tradeon.dto.TradeTodayActionResponse;
+import com.kb.tradeon.dto.TradeTodayActionUpdateRequest;
 import com.kb.tradeon.repository.ManagedTradeHistoryRepository;
 import com.kb.tradeon.repository.ManagedTradeRepository;
 import com.kb.tradeon.repository.TradeAlertRepository;
 import com.kb.tradeon.repository.TradeDocumentChecklistRepository;
+import com.kb.tradeon.repository.TradeTodayActionRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,6 +45,7 @@ public class ManagedTradeService {
     private final ManagedTradeHistoryRepository managedTradeHistoryRepository;
     private final TradeAlertRepository tradeAlertRepository;
     private final TradeDocumentChecklistRepository tradeDocumentChecklistRepository;
+    private final TradeTodayActionRepository tradeTodayActionRepository;
     private final EcosClient ecosClient;
     private final AuthService authService;
 
@@ -48,6 +54,7 @@ public class ManagedTradeService {
             ManagedTradeHistoryRepository managedTradeHistoryRepository,
             TradeAlertRepository tradeAlertRepository,
             TradeDocumentChecklistRepository tradeDocumentChecklistRepository,
+            TradeTodayActionRepository tradeTodayActionRepository,
             EcosClient ecosClient,
             AuthService authService
     ) {
@@ -55,6 +62,7 @@ public class ManagedTradeService {
         this.managedTradeHistoryRepository = managedTradeHistoryRepository;
         this.tradeAlertRepository = tradeAlertRepository;
         this.tradeDocumentChecklistRepository = tradeDocumentChecklistRepository;
+        this.tradeTodayActionRepository = tradeTodayActionRepository;
         this.ecosClient = ecosClient;
         this.authService = authService;
     }
@@ -64,7 +72,7 @@ public class ManagedTradeService {
         log.info("managed trade create requested. user={}, tradeType={}, currency={}, amount={}",
                 user.getUsername(), request.tradeType(), request.currency(), request.tradeAmount());
 
-        ManagedTrade trade = managedTradeRepository.save(new ManagedTrade(
+        ManagedTrade tradeToSave = new ManagedTrade(
                 user,
                 request.tradeType(),
                 request.country(),
@@ -74,10 +82,39 @@ public class ManagedTradeService {
                 request.targetRate(),
                 request.warningRate(),
                 request.lossLimitKrw()
-        ));
+        );
+        tradeToSave.update(
+                request.tradeType(),
+                request.country(),
+                request.currency(),
+                request.tradeAmount(),
+                request.settlementDate(),
+                request.targetRate(),
+                request.warningRate(),
+                request.lossLimitKrw(),
+                request.alertEnabled()
+        );
+        ManagedTrade trade = managedTradeRepository.save(tradeToSave);
 
         log.info("managed trade created. tradeId={}, user={}", trade.getId(), user.getUsername());
         return toResponse(trade);
+    }
+
+    public ManagedTradeResponse update(String authorizationHeader, Long id, ManagedTradeRequest request) {
+        AppUser user = authService.requireUser(authorizationHeader);
+        ManagedTrade trade = findTradeForUser(id, user);
+        trade.update(
+                request.tradeType(),
+                request.country(),
+                request.currency(),
+                request.tradeAmount(),
+                request.settlementDate(),
+                request.targetRate(),
+                request.warningRate(),
+                request.lossLimitKrw(),
+                request.alertEnabled()
+        );
+        return toResponse(managedTradeRepository.save(trade));
     }
 
     public List<ManagedTradeResponse> findRecent(String authorizationHeader) {
@@ -114,14 +151,66 @@ public class ManagedTradeService {
     }
 
     public List<ManagedTradeHistoryResponse> findHistory(String authorizationHeader, Long id) {
+        return findHistory(authorizationHeader, id, 30);
+    }
+
+    public List<ManagedTradeHistoryResponse> findHistory(String authorizationHeader, Long id, int days) {
         AppUser user = authService.requireUser(authorizationHeader);
         ManagedTrade trade = findTradeForUser(id, user);
+        int boundedDays = Math.max(1, Math.min(days, 180));
+        LocalDate endDate = LocalDate.now();
+        LocalDate startDate = endDate.minusDays(boundedDays - 1L);
 
-        return managedTradeHistoryRepository.findTop30ByTradeOrderBySnapshotDateDesc(trade)
+        return managedTradeHistoryRepository.findByTradeAndSnapshotDateBetweenOrderBySnapshotDate(trade, startDate, endDate)
                 .stream()
-                .sorted(Comparator.comparing(ManagedTradeHistory::getSnapshotDate))
                 .map(ManagedTradeHistoryResponse::from)
                 .toList();
+    }
+
+    public ManagedTradeHistorySummaryResponse getHistorySummary(String authorizationHeader, Long id) {
+        AppUser user = authService.requireUser(authorizationHeader);
+        ManagedTrade trade = findTradeForUser(id, user);
+        LocalDate today = LocalDate.now();
+
+        Long current = expectedAmountAtOrBefore(trade, today);
+        Long previous = expectedAmountAtOrBefore(trade, today.minusDays(1));
+        Long weekAgo = expectedAmountAtOrBefore(trade, today.minusDays(7));
+        Long monthAgo = expectedAmountAtOrBefore(trade, today.minusDays(30));
+
+        return new ManagedTradeHistorySummaryResponse(
+                current,
+                previous,
+                weekAgo,
+                monthAgo,
+                diff(current, previous),
+                diff(current, weekAgo),
+                diff(current, monthAgo)
+        );
+    }
+
+    public List<TradeTodayActionResponse> findTodayActions(String authorizationHeader, Long id) {
+        AppUser user = authService.requireUser(authorizationHeader);
+        ManagedTrade trade = findTradeForUser(id, user);
+        ManagedTradeStatusResponse status = getStatus(authorizationHeader, id);
+        syncTodayActions(trade, status.todayActions());
+        return tradeTodayActionRepository.findByTradeAndActionDateOrderById(trade, LocalDate.now())
+                .stream()
+                .map(TradeTodayActionResponse::from)
+                .toList();
+    }
+
+    public TradeTodayActionResponse updateTodayAction(
+            String authorizationHeader,
+            Long tradeId,
+            Long actionId,
+            TradeTodayActionUpdateRequest request
+    ) {
+        AppUser user = authService.requireUser(authorizationHeader);
+        ManagedTrade trade = findTradeForUser(tradeId, user);
+        TradeTodayActionItem item = tradeTodayActionRepository.findByIdAndTrade(actionId, trade)
+                .orElseThrow(() -> new EntityNotFoundException("today action not found. id=" + actionId));
+        item.setChecked(request.checked());
+        return TradeTodayActionResponse.from(tradeTodayActionRepository.save(item));
     }
 
     public List<TradeAlertResponse> findAlerts(String authorizationHeader) {
@@ -209,6 +298,7 @@ public class ManagedTradeService {
         ManagedTrade trade = findTradeForUser(id, user);
         log.info("managed trade deleted. tradeId={}, user={}", id, user.getUsername());
         tradeDocumentChecklistRepository.deleteByTrade(trade);
+        tradeTodayActionRepository.deleteByTrade(trade);
         tradeAlertRepository.deleteByTrade(trade);
         managedTradeHistoryRepository.deleteByTrade(trade);
         managedTradeRepository.delete(trade);
@@ -221,6 +311,7 @@ public class ManagedTradeService {
 
     private void persistMonitoringResult(ManagedTrade trade, ManagedTradeStatusResponse status) {
         saveDailyHistory(trade, status);
+        syncTodayActions(trade, status.todayActions());
         createAlertsIfNeeded(trade, status);
     }
 
@@ -242,6 +333,10 @@ public class ManagedTradeService {
     }
 
     private void createAlertsIfNeeded(ManagedTrade trade, ManagedTradeStatusResponse status) {
+        if (!trade.isAlertEnabled()) {
+            return;
+        }
+
         if ("stable".equals(status.status())) {
             return;
         }
@@ -403,8 +498,35 @@ public class ManagedTradeService {
                 trade.getTargetRate(),
                 trade.getWarningRate(),
                 trade.getLossLimitKrw(),
+                trade.isAlertEnabled(),
                 trade.getCreatedAt()
         );
+    }
+
+    private void syncTodayActions(ManagedTrade trade, List<String> actionTexts) {
+        LocalDate today = LocalDate.now();
+        for (String actionText : actionTexts) {
+            tradeTodayActionRepository.findByTradeAndActionDateAndActionText(trade, today, actionText)
+                    .orElseGet(() -> tradeTodayActionRepository.save(new TradeTodayActionItem(
+                            trade.getUser(),
+                            trade,
+                            today,
+                            actionText
+                    )));
+        }
+    }
+
+    private Long expectedAmountAtOrBefore(ManagedTrade trade, LocalDate date) {
+        return managedTradeHistoryRepository.findFirstByTradeAndSnapshotDateLessThanEqualOrderBySnapshotDateDesc(trade, date)
+                .map(ManagedTradeHistory::getExpectedKrwAmount)
+                .orElse(null);
+    }
+
+    private Long diff(Long current, Long baseline) {
+        if (current == null || baseline == null) {
+            return null;
+        }
+        return current - baseline;
     }
 
     private double round(double value) {

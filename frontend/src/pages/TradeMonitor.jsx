@@ -4,9 +4,11 @@ import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import {
     deleteManagedTrade,
+    fetchManagedTrades,
     fetchManagedTradeStatuses,
     getStoredAuth,
     refreshManagedTradeStatuses,
+    updateManagedTrade,
 } from '../services/api';
 
 function formatKrw(value) {
@@ -30,6 +32,28 @@ function formatTargetGap(value) {
     return `${gap > 0 ? '+' : ''}${gap}%`;
 }
 
+const NUMBER_FIELDS = new Set(['trade_amount', 'target_rate', 'warning_rate', 'loss_limit_krw']);
+const DECIMAL_FIELDS = new Set(['target_rate', 'warning_rate']);
+
+function normalizeNumberInput(value, allowDecimal = false) {
+    const cleaned = String(value ?? '').replace(/,/g, '');
+    if (allowDecimal) {
+        const [integerPart, ...decimalParts] = cleaned.replace(/[^\d.]/g, '').split('.');
+        const decimalPart = decimalParts.join('').slice(0, 4);
+        return decimalParts.length > 0 ? `${integerPart}.${decimalPart}` : integerPart;
+    }
+    return cleaned.replace(/\D/g, '');
+}
+
+function formatNumberInput(value) {
+    const normalized = String(value ?? '');
+    if (normalized === '') return '';
+
+    const [integerPart, decimalPart] = normalized.split('.');
+    const formattedInteger = Number(integerPart || 0).toLocaleString();
+    return decimalPart !== undefined ? `${formattedInteger}.${decimalPart}` : formattedInteger;
+}
+
 function toDashboardState(trade) {
     return {
         managedTradeId: trade.tradeId,
@@ -42,6 +66,10 @@ function toDashboardState(trade) {
         has_letter_of_credit: false,
         settlement_date_confirmed: true,
         sme: true,
+        payment_method_confirmed: true,
+        repeat_trade: false,
+        buyer_credit_stable: true,
+        collateral_available: false,
     };
 }
 
@@ -50,12 +78,19 @@ export default function TradeMonitor() {
     const [trades, setTrades] = useState([]);
     const [status, setStatus] = useState('idle');
     const [auth] = useState(() => getStoredAuth());
+    const [editingId, setEditingId] = useState(null);
+    const [editForm, setEditForm] = useState(null);
+    const [savingId, setSavingId] = useState(null);
 
     const loadTrades = () => {
         setStatus('loading');
-        fetchManagedTradeStatuses()
-            .then((tradeStatuses) => {
-                setTrades(tradeStatuses);
+        Promise.all([fetchManagedTradeStatuses(), fetchManagedTrades()])
+            .then(([tradeStatuses, tradeSettings]) => {
+                const settingsById = new Map(tradeSettings.map((trade) => [trade.id, trade]));
+                setTrades(tradeStatuses.map((tradeStatus) => ({
+                    ...tradeStatus,
+                    ...(settingsById.get(tradeStatus.tradeId) ?? {}),
+                })));
                 setStatus('success');
             })
             .catch(() => {
@@ -103,6 +138,56 @@ export default function TradeMonitor() {
         }
     };
 
+    const handleEditStart = (event, trade) => {
+        event.stopPropagation();
+        setEditingId(trade.tradeId);
+        setEditForm({
+            trade_type: trade.tradeType,
+            country: trade.country,
+            currency: trade.currency,
+            trade_amount: String(trade.tradeAmount ?? ''),
+            settlement_date: trade.settlementDate,
+            target_rate: String(trade.targetRate ?? ''),
+            warning_rate: String(trade.warningRate ?? ''),
+            loss_limit_krw: String(trade.lossLimitKrw ?? ''),
+            alert_enabled: trade.alertEnabled ?? true,
+        });
+    };
+
+    const handleEditChange = (event) => {
+        const { name, value, type, checked } = event.target;
+        let nextValue = type === 'checkbox' ? checked : value;
+        if (NUMBER_FIELDS.has(name)) {
+            nextValue = normalizeNumberInput(value, DECIMAL_FIELDS.has(name));
+        }
+        setEditForm((current) => ({ ...current, [name]: nextValue }));
+    };
+
+    const handleEditCancel = (event) => {
+        event.stopPropagation();
+        setEditingId(null);
+        setEditForm(null);
+    };
+
+    const handleEditSave = async (event, trade) => {
+        event.stopPropagation();
+        if (!editForm) {
+            return;
+        }
+
+        setSavingId(trade.tradeId);
+        try {
+            await updateManagedTrade(trade.tradeId, editForm);
+            setEditingId(null);
+            setEditForm(null);
+            loadTrades();
+        } catch {
+            window.alert('거래 수정에 실패했습니다.');
+        } finally {
+            setSavingId(null);
+        }
+    };
+
     return (
         <Wrapper>
             <HeaderRow>
@@ -135,6 +220,7 @@ export default function TradeMonitor() {
                             </TradeMain>
                             <CardActions>
                                 <StatusBadge $status={trade.status}>{trade.statusLabel}</StatusBadge>
+                                <EditButton type="button" onClick={(event) => handleEditStart(event, trade)}>수정</EditButton>
                                 <DeleteButton type="button" onClick={(event) => handleDelete(event, trade)}>{'\uC0AD\uC81C'}</DeleteButton>
                             </CardActions>
                         </TradeSummary>
@@ -143,6 +229,42 @@ export default function TradeMonitor() {
                             <Metric><span>예상 손실</span><strong>{formatKrw(trade.estimatedLossKrw)}</strong></Metric>
                             <Metric><span>목표환율 대비</span><strong>{formatTargetGap(trade.targetGapPct)}</strong></Metric>
                         </QuickGrid>
+                        {editingId === trade.tradeId && editForm && (
+                            <EditPanel onClick={(event) => event.stopPropagation()}>
+                                <EditGrid>
+                                    <EditField>
+                                        <span>거래금액</span>
+                                        <EditInput name="trade_amount" value={formatNumberInput(editForm.trade_amount)} onChange={handleEditChange} inputMode="numeric" />
+                                    </EditField>
+                                    <EditField>
+                                        <span>결제 예정일</span>
+                                        <EditInput name="settlement_date" value={editForm.settlement_date} onChange={handleEditChange} placeholder="YYYY-MM-DD" />
+                                    </EditField>
+                                    <EditField>
+                                        <span>목표환율</span>
+                                        <EditInput name="target_rate" value={formatNumberInput(editForm.target_rate)} onChange={handleEditChange} inputMode="decimal" />
+                                    </EditField>
+                                    <EditField>
+                                        <span>주의환율</span>
+                                        <EditInput name="warning_rate" value={formatNumberInput(editForm.warning_rate)} onChange={handleEditChange} inputMode="decimal" />
+                                    </EditField>
+                                    <EditField>
+                                        <span>손실한도</span>
+                                        <EditInput name="loss_limit_krw" value={formatNumberInput(editForm.loss_limit_krw)} onChange={handleEditChange} inputMode="numeric" />
+                                    </EditField>
+                                    <AlertToggle>
+                                        <input type="checkbox" name="alert_enabled" checked={Boolean(editForm.alert_enabled)} onChange={handleEditChange} />
+                                        인앱 알림 사용
+                                    </AlertToggle>
+                                </EditGrid>
+                                <EditActions>
+                                    <DeleteButton type="button" onClick={handleEditCancel}>취소</DeleteButton>
+                                    <EditButton type="button" onClick={(event) => handleEditSave(event, trade)} disabled={savingId === trade.tradeId}>
+                                        {savingId === trade.tradeId ? '저장 중' : '저장'}
+                                    </EditButton>
+                                </EditActions>
+                            </EditPanel>
+                        )}
                     </TradeCard>
                 ))}
             </TradeList>
@@ -169,5 +291,12 @@ const TradeMeta = styled.p`margin-top: 4px; color: var(--text); font-size: 12px;
 const CardActions = styled.div`display: flex; align-items: center; gap: 6px; flex-shrink: 0;`;
 const StatusBadge = styled.span`display: inline-flex; align-items: center; justify-content: center; min-width: 54px; height: 28px; box-sizing: border-box; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1; padding: 0 10px; border-radius: 999px; background: ${(props) => STATUS_COLORS[props.$status]?.bg ?? 'var(--bg-surface)'}; color: ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--text)'}; white-space: nowrap; vertical-align: middle;`;
 const DeleteButton = styled.button`appearance: none; display: inline-flex; align-items: center; justify-content: center; min-width: 54px; height: 28px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--text); font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1; padding: 0 10px; cursor: pointer; white-space: nowrap; vertical-align: middle; &:hover { border-color: var(--danger-text); color: var(--danger-text); }`;
+const EditButton = styled(DeleteButton)`&:hover { border-color: var(--accent); color: var(--accent); } &:disabled { cursor: wait; opacity: 0.6; }`;
 const QuickGrid = styled.div`display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; @media (max-width: 560px) { grid-template-columns: 1fr; }`;
 const Metric = styled.div`border: 1px solid var(--border); border-radius: var(--radius-button); padding: 7px 8px; span { display: block; color: var(--text); font-size: 11px; } strong { display: block; margin-top: 2px; color: var(--text-h); font-size: 12px; }`;
+const EditPanel = styled.div`margin-top: 10px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--bg-surface); padding: 10px;`;
+const EditGrid = styled.div`display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; @media (max-width: 720px) { grid-template-columns: 1fr; }`;
+const EditField = styled.label`display: grid; gap: 5px; span { color: var(--text); font-size: 11px; font-weight: 700; }`;
+const EditInput = styled.input`width: 100%; border: 1px solid var(--border); border-radius: var(--radius-button); background: var(--bg); color: var(--text-h); font-size: 13px; padding: 9px 10px; outline: none; &:focus { border-color: var(--accent); }`;
+const AlertToggle = styled.label`display: flex; align-items: center; gap: 8px; color: var(--text-h); font-size: 13px; font-weight: 700; padding-top: 18px; input { width: 16px; height: 16px; accent-color: var(--accent); }`;
+const EditActions = styled.div`display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px;`;
