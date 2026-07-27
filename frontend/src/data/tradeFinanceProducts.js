@@ -172,10 +172,6 @@ const CONTEXTUAL_RECOMMENDATION_FIELDS = new Set([
     'next_step',
 ]);
 
-function mergeUniqueList(primary = [], secondary = []) {
-    return [...primary, ...secondary].filter((item, index, list) => list.indexOf(item) === index);
-}
-
 export function findTradeFinanceProduct(productIdOrName) {
     const decoded = decodeURIComponent(productIdOrName ?? '');
     const normalized = normalizeProductKey(decoded);
@@ -202,7 +198,7 @@ export function mergeTradeFinanceProduct(product) {
             return current;
         }
         if (key === 'document_checklist') {
-            return { ...current, document_checklist: mergeUniqueList(current.document_checklist, value) };
+            return current;
         }
         if (CONTEXTUAL_RECOMMENDATION_FIELDS.has(key)) {
             return { ...current, [key]: value };

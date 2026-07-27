@@ -7,12 +7,15 @@ import {
     fetchManagedTradeHistory,
     fetchManagedTradeHistorySummary,
     fetchManagedTradeStatus,
+    fetchProfileDocumentChecklist,
     fetchTradeRiskConsult,
     fetchTradeTodayActions,
+    getStoredAuth,
     updateTradeTodayAction,
 } from '../services/api';
 import { mergeTradeFinanceProduct, tradeFinanceProductPath } from '../data/tradeFinanceProducts';
 import { useDarkMode } from '../hooks/useDarkMode';
+import { calculateDocumentReadinessForProduct } from '../utils/documentReadiness';
 
 function formatKrw(value) {
     return `${Number(value ?? 0).toLocaleString()}원`;
@@ -85,6 +88,7 @@ export default function Dashboard() {
     const [tradeHistory, setTradeHistory] = useState([]);
     const [historySummary, setHistorySummary] = useState(null);
     const [todayActionItems, setTodayActionItems] = useState([]);
+    const [profileChecklist, setProfileChecklist] = useState([]);
     const [historyDays, setHistoryDays] = useState(30);
     const [status, setStatus] = useState('loading');
     const [errorMessage, setErrorMessage] = useState('');
@@ -95,20 +99,23 @@ export default function Dashboard() {
         setTradeHistory([]);
         setHistorySummary(null);
         setTodayActionItems([]);
+        setProfileChecklist([]);
 
         const managedTradeId = inputData?.managedTradeId ?? inputData?.tradeId;
         const statusRequest = managedTradeId ? fetchManagedTradeStatus(managedTradeId) : Promise.resolve(null);
         const historyRequest = managedTradeId ? fetchManagedTradeHistory(managedTradeId, historyDays) : Promise.resolve([]);
         const summaryRequest = managedTradeId ? fetchManagedTradeHistorySummary(managedTradeId) : Promise.resolve(null);
         const actionsRequest = managedTradeId ? fetchTradeTodayActions(managedTradeId) : Promise.resolve([]);
+        const checklistRequest = getStoredAuth() ? fetchProfileDocumentChecklist().catch(() => []) : Promise.resolve([]);
 
-        Promise.all([fetchTradeRiskConsult(inputData), statusRequest, historyRequest, summaryRequest, actionsRequest])
-            .then(([result, tradeStatus, history, summary, actions]) => {
+        Promise.all([fetchTradeRiskConsult(inputData), statusRequest, historyRequest, summaryRequest, actionsRequest, checklistRequest])
+            .then(([result, tradeStatus, history, summary, actions, checklist]) => {
                 setData(result);
                 setManagedStatus(tradeStatus);
                 setTradeHistory(history);
                 setHistorySummary(summary);
                 setTodayActionItems(actions);
+                setProfileChecklist(checklist);
                 setStatus('success');
             })
             .catch((err) => {
@@ -414,7 +421,10 @@ export default function Dashboard() {
             )}
 
             <SectionTitle>신청 가능성 기준 추천 상품</SectionTitle>
-            {displayProducts.map((product) => (
+            {displayProducts.map((product) => {
+                const documentReadiness = calculateDocumentReadinessForProduct(product, profileChecklist);
+
+                return (
                 <ProductCard
                     key={product.name}
                     onClick={() => navigate(tradeFinanceProductPath(product), { state: product })}
@@ -423,6 +433,9 @@ export default function Dashboard() {
                         <ProductName>{product.name}</ProductName>
                         <Likelihood>{product.application_likelihood}</Likelihood>
                     </ProductTop>
+                    <ProductDocumentStatus>
+                        서류 준비 {documentReadiness.prepared}/{documentReadiness.total} · {documentReadiness.percentage}%
+                    </ProductDocumentStatus>
                     {product.readiness_score !== undefined && (
                         <ReadinessLine>
                             신청 준비도 {product.readiness_score}점 · {product.next_step}
@@ -438,7 +451,8 @@ export default function Dashboard() {
                         ))}
                     </ChecklistPreview>
                 </ProductCard>
-            ))}
+                );
+            })}
 
             <ReportBox>
                 <ReportHeader>
@@ -861,6 +875,21 @@ const ReadinessLine = styled.p`
     color: var(--text-h);
     font-size: 12px;
     line-height: 1.5;
+`;
+
+const ProductDocumentStatus = styled.p`
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    min-height: 24px;
+    margin: 4px 0 6px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1;
+    padding: 0 9px;
 `;
 
 const ChecklistPreview = styled.ul`

@@ -2,14 +2,11 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
-import { tradeFinanceProducts } from '../data/tradeFinanceProducts';
-import { calculateDocumentReadinessForTrade } from '../utils/documentReadiness';
 import {
     deleteManagedTrade,
     fetchManagedTrades,
     fetchManagedTradeStatuses,
     fetchPortfolioRisk,
-    fetchProfileDocumentChecklist,
     getStoredAuth,
     refreshManagedTradeStatuses,
     updateManagedTrade,
@@ -86,24 +83,17 @@ export default function TradeMonitor() {
     const [editForm, setEditForm] = useState(null);
     const [savingId, setSavingId] = useState(null);
     const [portfolioRisk, setPortfolioRisk] = useState(null);
-    const [profileChecklist, setProfileChecklist] = useState([]);
 
     const loadTrades = () => {
         setStatus('loading');
-        Promise.all([
-            fetchManagedTradeStatuses(),
-            fetchManagedTrades(),
-            fetchPortfolioRisk(),
-            fetchProfileDocumentChecklist().catch(() => []),
-        ])
-            .then(([tradeStatuses, tradeSettings, portfolio, checklist]) => {
+        Promise.all([fetchManagedTradeStatuses(), fetchManagedTrades(), fetchPortfolioRisk()])
+            .then(([tradeStatuses, tradeSettings, portfolio]) => {
                 const settingsById = new Map(tradeSettings.map((trade) => [trade.id, trade]));
                 setTrades(tradeStatuses.map((tradeStatus) => ({
                     ...tradeStatus,
                     ...(settingsById.get(tradeStatus.tradeId) ?? {}),
                 })));
                 setPortfolioRisk(portfolio);
-                setProfileChecklist(checklist);
                 setStatus('success');
             })
             .catch(() => {
@@ -267,14 +257,7 @@ export default function TradeMonitor() {
             )}
 
             <TradeList>
-                {trades.map((trade) => {
-                    const documentReadiness = calculateDocumentReadinessForTrade(
-                        trade,
-                        profileChecklist,
-                        tradeFinanceProducts
-                    );
-
-                    return (
+                {trades.map((trade) => (
                     <TradeCard key={trade.tradeId} $status={trade.status} onClick={() => openAnalysis(trade)}>
                         <TradeSummary>
                             <TradeMain>
@@ -291,10 +274,6 @@ export default function TradeMonitor() {
                             <Metric><span>예상 원화금액</span><strong>{formatKrw(trade.expectedKrwAmount)}</strong></Metric>
                             <Metric><span>예상 손실</span><strong>{formatKrw(trade.estimatedLossKrw)}</strong></Metric>
                             <Metric><span>목표환율 대비</span><strong>{formatTargetGap(trade.targetGapPct)}</strong></Metric>
-                            <Metric>
-                                <span>서류 준비율</span>
-                                <strong>{documentReadiness.prepared}/{documentReadiness.total} · {documentReadiness.percentage}%</strong>
-                            </Metric>
                         </QuickGrid>
                         {editingId === trade.tradeId && editForm && (
                             <EditPanel onClick={(event) => event.stopPropagation()}>
@@ -370,8 +349,7 @@ export default function TradeMonitor() {
                             </EditPanel>
                         )}
                     </TradeCard>
-                    );
-                })}
+                ))}
             </TradeList>
         </Wrapper>
     );
@@ -406,7 +384,7 @@ const CardActions = styled.div`display: flex; align-items: center; gap: 6px; fle
 const StatusBadge = styled.span`display: inline-flex; align-items: center; justify-content: center; min-width: 54px; height: 28px; box-sizing: border-box; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1; padding: 0 10px; border-radius: 999px; background: ${(props) => STATUS_COLORS[props.$status]?.bg ?? 'var(--bg-surface)'}; color: ${(props) => STATUS_COLORS[props.$status]?.text ?? 'var(--text)'}; white-space: nowrap; vertical-align: middle;`;
 const DeleteButton = styled.button`appearance: none; display: inline-flex; align-items: center; justify-content: center; min-width: 54px; height: 28px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--text); font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1; padding: 0 10px; cursor: pointer; white-space: nowrap; vertical-align: middle; &:hover { border-color: var(--danger-text); color: var(--danger-text); }`;
 const EditButton = styled(DeleteButton)`&:hover { border-color: var(--accent); color: var(--accent); } &:disabled { cursor: wait; opacity: 0.6; }`;
-const QuickGrid = styled.div`display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px; @media (max-width: 760px) { grid-template-columns: repeat(2, minmax(0, 1fr)); } @media (max-width: 560px) { grid-template-columns: 1fr; }`;
+const QuickGrid = styled.div`display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; @media (max-width: 560px) { grid-template-columns: 1fr; }`;
 const Metric = styled.div`border: 1px solid var(--border); border-radius: var(--radius-button); padding: 7px 8px; span { display: block; color: var(--text); font-size: 11px; } strong { display: block; margin-top: 2px; color: var(--text-h); font-size: 12px; }`;
 const EditPanel = styled.div`margin-top: 10px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--bg-surface); padding: 10px;`;
 const EditGrid = styled.div`display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; @media (max-width: 720px) { grid-template-columns: 1fr; }`;

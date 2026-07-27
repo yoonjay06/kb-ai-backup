@@ -31,9 +31,11 @@ export default function ProfileChecklist() {
     const location = useLocation();
     const [auth] = useState(() => getStoredAuth());
     const [savedItems, setSavedItems] = useState([]);
+    const [draftItems, setDraftItems] = useState([]);
     const [status, setStatus] = useState('loading');
     const [errorMessage, setErrorMessage] = useState('');
     const [activeFilter, setActiveFilter] = useState('all');
+    const [saveStatus, setSaveStatus] = useState('saved');
     const selectedProduct = new URLSearchParams(location.search).get('product');
 
     useEffect(() => {
@@ -45,7 +47,9 @@ export default function ProfileChecklist() {
         fetchProfileDocumentChecklist()
             .then((items) => {
                 setSavedItems(items);
+                setDraftItems(items);
                 setStatus('success');
+                setSaveStatus('saved');
             })
             .catch((error) => {
                 setErrorMessage(error.message);
@@ -54,7 +58,11 @@ export default function ProfileChecklist() {
     }, [auth, navigate]);
 
     const checkedMap = useMemo(
-        () => new Map(savedItems.map((item) => [checklistKey(item.productKey, item.documentName), item])),
+        () => new Map(draftItems.map((item) => [checklistKey(item.productKey, item.documentName), item])),
+        [draftItems]
+    );
+    const savedCheckedMap = useMemo(
+        () => new Map(savedItems.map((item) => [checklistKey(item.productKey, item.documentName), Boolean(item.checked)])),
         [savedItems]
     );
 
@@ -62,7 +70,20 @@ export default function ProfileChecklist() {
         return null;
     }
 
-    const toggleDocument = async (product, documentName) => {
+    const allChecklistEntries = tradeFinanceProducts.flatMap((product) => (
+        product.document_checklist.map((documentName) => ({ product, documentName }))
+    ));
+    const hasUnsavedChanges = allChecklistEntries.some(({ product, documentName }) => {
+        const key = checklistKey(product.id, documentName);
+        return Boolean(checkedMap.get(key)?.checked) !== Boolean(savedCheckedMap.get(key));
+    });
+    const saveStatusMessage = saveStatus === 'saving'
+        ? '저장 중'
+        : hasUnsavedChanges
+            ? '저장 필요'
+            : '저장됨';
+
+    const toggleDocument = (product, documentName) => {
         const key = checklistKey(product.id, documentName);
         const current = checkedMap.get(key);
         const optimistic = {
@@ -74,44 +95,45 @@ export default function ProfileChecklist() {
             updatedAt: new Date().toISOString(),
         };
 
-        setSavedItems((items) => {
+        setDraftItems((items) => {
             const exists = items.some((item) => checklistKey(item.productKey, item.documentName) === key);
             if (exists) {
                 return items.map((item) => (checklistKey(item.productKey, item.documentName) === key ? optimistic : item));
             }
             return [...items, optimistic];
         });
-
-        try {
-            const saved = await updateProfileDocumentChecklist({
-                productKey: product.id,
-                productName: product.name,
-                documentName,
-                checked: optimistic.checked,
-            });
-            setSavedItems((items) => items.map((item) => (
-                checklistKey(item.productKey, item.documentName) === key ? saved : item
-            )));
-        } catch (error) {
-            setErrorMessage(error.message);
-            setSavedItems((items) => {
-                if (!current) {
-                    return items.filter((item) => checklistKey(item.productKey, item.documentName) !== key);
-                }
-                return items.map((item) => (checklistKey(item.productKey, item.documentName) === key ? current : item));
-            });
-        }
+        setSaveStatus('dirty');
     };
 
-    const totalDocuments = tradeFinanceProducts.reduce((sum, product) => sum + product.document_checklist.length, 0);
-    const checkedCount = tradeFinanceProducts.reduce((sum, product) => (
-        sum + product.document_checklist.filter((documentName) => (
-            checkedMap.get(checklistKey(product.id, documentName))?.checked
-        )).length
-    ), 0);
-    const incompleteProductsCount = tradeFinanceProducts.filter((product) => (
-        product.document_checklist.some((documentName) => !checkedMap.get(checklistKey(product.id, documentName))?.checked)
-    )).length;
+    const saveChecklist = async () => {
+        const changedEntries = allChecklistEntries.filter(({ product, documentName }) => {
+            const key = checklistKey(product.id, documentName);
+            return Boolean(checkedMap.get(key)?.checked) !== Boolean(savedCheckedMap.get(key));
+        });
+        if (changedEntries.length === 0) {
+            setSaveStatus('saved');
+            return;
+        }
+
+        setSaveStatus('saving');
+        try {
+            await Promise.all(changedEntries.map(({ product, documentName }) => (
+                updateProfileDocumentChecklist({
+                    productKey: product.id,
+                    productName: product.name,
+                    documentName,
+                    checked: Boolean(checkedMap.get(checklistKey(product.id, documentName))?.checked),
+                })
+            )));
+            const refreshed = await fetchProfileDocumentChecklist();
+            setSavedItems(refreshed);
+            setDraftItems(refreshed);
+            setSaveStatus('saved');
+        } catch (error) {
+            setErrorMessage(error.message);
+            setSaveStatus('dirty');
+        }
+    };
     const filteredProducts = tradeFinanceProducts.filter((product) => {
         if (activeFilter === 'all') return true;
         if (activeFilter === 'incomplete') {
@@ -129,23 +151,17 @@ export default function ProfileChecklist() {
                     <Title>서류 체크리스트</Title>
                     <SubTitle>상품별 필요 서류 준비 상태를 프로필에 저장해서 관리합니다.</SubTitle>
                 </div>
-                <ProgressBadge>{checkedCount}/{totalDocuments}</ProgressBadge>
+                <SavePanel>
+                    <SaveState $dirty={hasUnsavedChanges}>{saveStatusMessage}</SaveState>
+                    <SaveButton
+                        type="button"
+                        disabled={!hasUnsavedChanges || saveStatus === 'saving'}
+                        onClick={saveChecklist}
+                    >
+                        저장
+                    </SaveButton>
+                </SavePanel>
             </HeaderRow>
-
-            <SummaryGrid>
-                <SummaryItem>
-                    <span>전체 준비율</span>
-                    <strong>{totalDocuments > 0 ? Math.round((checkedCount / totalDocuments) * 100) : 0}%</strong>
-                </SummaryItem>
-                <SummaryItem>
-                    <span>준비 완료 서류</span>
-                    <strong>{checkedCount}개</strong>
-                </SummaryItem>
-                <SummaryItem>
-                    <span>미완료 상품</span>
-                    <strong>{incompleteProductsCount}개</strong>
-                </SummaryItem>
-            </SummaryGrid>
 
             <FilterRow>
                 {FILTER_OPTIONS.map((option) => (
@@ -232,20 +248,42 @@ const SubTitle = styled.p`
     font-size: 13px;
 `;
 
-const ProgressBadge = styled.span`
+const SavePanel = styled.div`
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+`;
+
+const SaveState = styled.span`
+    color: ${(props) => (props.$dirty ? 'var(--warning-text)' : 'var(--text)')};
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+`;
+
+const SaveButton = styled.button`
+    appearance: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    flex-shrink: 0;
-    min-width: 70px;
-    height: 30px;
-    box-sizing: border-box;
-    border-radius: 999px;
-    padding: 0 10px;
-    background: var(--accent-soft);
-    color: var(--accent);
+    min-width: 58px;
+    height: 32px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-button);
+    background: var(--accent);
+    color: white;
+    font-family: inherit;
     font-size: 12px;
     font-weight: 800;
+    cursor: pointer;
+
+    &:disabled {
+        border-color: var(--border);
+        background: var(--bg);
+        color: var(--text);
+        cursor: default;
+    }
 `;
 
 const MutedText = styled.p`
@@ -259,39 +297,6 @@ const ErrorBox = styled.div`
     padding: 0.9rem;
     color: var(--danger-text);
     font-size: 13px;
-`;
-
-const SummaryGrid = styled.div`
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-    margin-bottom: 0.8rem;
-
-    @media (max-width: 640px) {
-        grid-template-columns: 1fr;
-    }
-`;
-
-const SummaryItem = styled.div`
-    border: 1px solid var(--border);
-    border-radius: var(--radius-button);
-    background: var(--bg-surface);
-    padding: 10px 12px;
-
-    span {
-        display: block;
-        color: var(--text);
-        font-size: 12px;
-        line-height: 1.35;
-    }
-
-    strong {
-        display: block;
-        margin-top: 4px;
-        color: var(--text-h);
-        font-size: 16px;
-        line-height: 1.25;
-    }
 `;
 
 const FilterRow = styled.div`
