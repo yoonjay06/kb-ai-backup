@@ -37,15 +37,36 @@ function cleanReportLine(line) {
         .trim();
 }
 
+function removeTodayActionSection(lines) {
+    let skipping = false;
+
+    return lines.filter((line) => {
+        const isNumberedHeading = /^\d+\.\s/.test(line);
+        const isTodayActionHeading = /^\d+\.\s*오늘\s*(해야\s*)?할\s*일/.test(line);
+
+        if (isTodayActionHeading) {
+            skipping = true;
+            return false;
+        }
+
+        if (skipping && isNumberedHeading) {
+            skipping = false;
+        }
+
+        return !skipping;
+    });
+}
+
 function ReportContent({ text }) {
     const lines = String(text ?? '')
         .split('\n')
         .map(cleanReportLine)
         .filter(Boolean);
+    const displayLines = removeTodayActionSection(lines);
 
     return (
         <ReportText>
-            {lines.map((line, index) => {
+            {displayLines.map((line, index) => {
                 const isHeading = /^\d+\.\s/.test(line);
                 return isHeading ? <strong key={`${line}-${index}`}>{line}</strong> : <span key={`${line}-${index}`}>{line}</span>;
             })}

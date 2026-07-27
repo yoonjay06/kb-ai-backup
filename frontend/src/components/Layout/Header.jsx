@@ -113,6 +113,7 @@ const NavLink = styled(Link)`
     box-sizing: border-box;
     font-size: clamp(12px, 3vw, 13px);
     font-weight: 500;
+    line-height: 1.2;
     text-decoration: none;
     white-space: nowrap;
     color: ${(props) => (props.$active ? 'var(--text-h)' : 'var(--text)')};
@@ -142,7 +143,7 @@ const ProfileButton = styled.button`
     font-family: inherit;
     font-size: clamp(12px, 3vw, 13px);
     font-weight: 500;
-    line-height: 1;
+    line-height: 1.2;
     white-space: nowrap;
     cursor: pointer;
 
