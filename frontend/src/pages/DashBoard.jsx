@@ -15,6 +15,12 @@ import { mergeTradeFinanceProduct, tradeFinanceProductPath } from '../data/trade
 import { useDarkMode } from '../hooks/useDarkMode';
 import { calculateDocumentReadinessForProduct } from '../utils/documentReadiness';
 import { getHedgeBadgeText } from '../utils/hedgeRecommendation';
+import {
+    getManagedTradeHedgeScenarios,
+    getManagedTradeRiskPlan,
+    getManagedTradeStrategies,
+    getManagedTradeSupplementReport,
+} from '../utils/managedTradeRecommendations';
 import { prepareReportLines } from '../utils/reportFormatting';
 
 function formatKrw(value) {
@@ -157,6 +163,7 @@ export default function Dashboard() {
     const chartLineColor = isDark ? '#f3f4f6' : '#1A1A1A';
     const chartTickColor = isDark ? '#6b7280' : '#999';
     const displayCurrency = volatility_analysis.currency ?? inputData?.currency ?? 'USD';
+    const tradeType = inputData?.trade_type ?? inputData?.tradeType ?? 'export';
     const tradeAmount = inputData?.trade_amount ?? inputData?.tradeAmount ?? 0;
     const trendData = rate_trend?.length ? rate_trend : [{ date: '현재', rate: volatility_analysis.current_rate }];
     const displayedActions = managedStatus?.todayActions?.length ? managedStatus.todayActions : action_items;
@@ -165,7 +172,25 @@ export default function Dashboard() {
     const displayedCurrentRate = managedStatus?.currentRate ?? volatility_analysis.current_rate;
     const displayedHedgeBadge = getHedgeBadgeText(managedStatus, recommended_hedge_ratio_pct);
     const displayProducts = (matched_products ?? []).map(mergeTradeFinanceProduct);
-    const hedgeScenarios = data.hedge_scenarios ?? [];
+    const displayedStrategies = getManagedTradeStrategies(managedStatus, recommended_strategy ?? []);
+    const displayedRiskResponsePlan = getManagedTradeRiskPlan(managedStatus, tradeType, risk_response_plan ?? []);
+    const displayedHedgeScenarios = getManagedTradeHedgeScenarios(
+        managedStatus,
+        data.hedge_scenarios ?? [],
+        targetLossKrw,
+        varExposureKrw
+    );
+    const displayedReportText = getManagedTradeSupplementReport({
+        managedStatus,
+        fallbackReport: summary_report,
+        tradeType,
+        currency: displayCurrency,
+        currentRate: displayedCurrentRate,
+        targetLossKrw,
+        varExposureKrw,
+        products: displayProducts,
+    });
+    const reportTitle = managedStatus ? '상태 기준 보강 설명' : 'AI 보강 설명';
     const reportVerified = Boolean(data.raw?.llmToolCalls?.includes('verify_report_facts'));
     const historyChartData = tradeHistory.map((item) => ({
         date: item.snapshotDate?.slice(5) ?? item.snapshotDate,
@@ -326,17 +351,17 @@ export default function Dashboard() {
             <Card>
                 <CardLabel>추천 전략</CardLabel>
                 <StrategyList>
-                    {(recommended_strategy ?? []).map((strategy) => (
+                    {displayedStrategies.map((strategy) => (
                         <li key={strategy}>{strategy}</li>
                     ))}
                 </StrategyList>
             </Card>
 
-            {(risk_response_plan ?? []).length > 0 && (
+            {displayedRiskResponsePlan.length > 0 && (
                 <Card>
                     <CardLabel>리스크 대응 플랜</CardLabel>
                     <PlanList>
-                        {risk_response_plan.map((step) => (
+                        {displayedRiskResponsePlan.map((step) => (
                             <PlanItem key={`${step.phase}-${step.action}`} $priority={step.priority}>
                                 <strong>{step.phase}</strong>
                                 <div>
@@ -349,11 +374,11 @@ export default function Dashboard() {
                 </Card>
             )}
 
-            {hedgeScenarios.length > 0 && (
+            {displayedHedgeScenarios.length > 0 && (
                 <>
                     <SectionTitle>헤지 시나리오 비교</SectionTitle>
                     <Card>
-                        {hedgeScenarios.map((s) => (
+                        {displayedHedgeScenarios.map((s) => (
                             <ScenarioRow key={s.label}>
                                 <ScenarioLabel>{s.label}</ScenarioLabel>
                                 {s.worst_case_krw != null ? (
@@ -405,10 +430,10 @@ export default function Dashboard() {
 
             <ReportBox>
                 <ReportHeader>
-                    <CardLabel>AI 보강 설명</CardLabel>
-                    {reportVerified && <VerifiedBadge>계산값 검증 완료</VerifiedBadge>}
+                    <CardLabel>{reportTitle}</CardLabel>
+                    {!managedStatus && reportVerified && <VerifiedBadge>계산값 검증 완료</VerifiedBadge>}
                 </ReportHeader>
-                <ReportContent text={summary_report} />
+                <ReportContent text={displayedReportText} />
             </ReportBox>
         </Wrapper>
     );
