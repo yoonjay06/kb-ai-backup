@@ -122,23 +122,33 @@ const NavLink = styled(Link)`
 
 const ProfileWrapper = styled.div`
     position: relative;
+    display: inline-flex;
+    align-items: center;
 `;
 
 const ProfileButton = styled.button`
+    appearance: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     height: 26px;
-    padding: 0 12px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--bg);
-    color: var(--text-h);
-    font-size: 12px;
+    box-sizing: border-box;
+    padding: 0 0 2px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: clamp(12px, 3vw, 13px);
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
     cursor: pointer;
 
     &:hover {
-        border-color: var(--accent);
+        color: var(--text-h);
+        border-bottom-color: var(--accent);
     }
 `;
 

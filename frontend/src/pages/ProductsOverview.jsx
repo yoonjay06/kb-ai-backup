@@ -226,8 +226,7 @@ const Likelihood = styled.span`
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    min-width: 118px;
-    max-width: 136px;
+    width: fit-content;
     min-height: 25px;
     box-sizing: border-box;
     font-size: 12px;
@@ -238,6 +237,7 @@ const Likelihood = styled.span`
     color: var(--success-text);
     background: var(--success-bg);
     text-align: center;
+    white-space: nowrap;
 `;
 
 const ProductName = styled.h2`

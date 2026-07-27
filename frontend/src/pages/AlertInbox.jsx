@@ -90,12 +90,14 @@ export default function AlertInbox() {
         return null;
     }
 
-    const toggleRead = async (alert) => {
+    const toggleRead = async (event, alert) => {
+        event.stopPropagation();
         const updated = alert.read ? await markTradeAlertUnread(alert.id) : await markTradeAlertRead(alert.id);
         setAlerts((current) => current.map((item) => (item.id === updated.id ? updated : item)));
     };
 
-    const removeAlert = async (alertId) => {
+    const removeAlert = async (event, alertId) => {
+        event.stopPropagation();
         await deleteTradeAlert(alertId);
         setAlerts((current) => current.filter((alert) => alert.id !== alertId));
     };
@@ -141,7 +143,7 @@ export default function AlertInbox() {
 
             <AlertList>
                 {alerts.map((alert) => (
-                    <AlertCard key={alert.id} $read={alert.read}>
+                    <AlertCard key={alert.id} $read={alert.read} onClick={() => openTrade(alert)}>
                         <AlertBody>
                             <AlertTop>
                                 <StatusPill $read={alert.read}>{alert.read ? '읽음' : '읽지 않음'}</StatusPill>
@@ -154,13 +156,10 @@ export default function AlertInbox() {
                             </AlertMeta>
                         </AlertBody>
                         <ActionGroup>
-                            <SmallButton type="button" onClick={() => openTrade(alert)}>
-                                거래 보기
-                            </SmallButton>
-                            <SmallButton type="button" onClick={() => toggleRead(alert)}>
+                            <SmallButton type="button" onClick={(event) => toggleRead(event, alert)}>
                                 {alert.read ? '읽지 않음' : '읽음'}
                             </SmallButton>
-                            <DangerButton type="button" onClick={() => removeAlert(alert.id)}>
+                            <DangerButton type="button" onClick={(event) => removeAlert(event, alert.id)}>
                                 삭제
                             </DangerButton>
                         </ActionGroup>
@@ -244,12 +243,20 @@ const AlertList = styled.div`
 const AlertCard = styled.article`
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
     gap: 1rem;
     border: 1px solid var(--border);
     border-left: 4px solid ${(props) => (props.$read ? 'var(--border)' : 'var(--warning-text)')};
     border-radius: var(--radius-card);
     padding: 0.9rem;
     background: ${(props) => (props.$read ? 'var(--bg)' : 'var(--bg-surface)')};
+    cursor: pointer;
+    transition: border-color 0.15s, box-shadow 0.15s;
+
+    &:hover {
+        border-color: var(--accent);
+        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+    }
 
     @media (max-width: 640px) {
         grid-template-columns: 1fr;
@@ -263,6 +270,7 @@ const AlertBody = styled.div`
 const AlertTop = styled.div`
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 7px;
 `;
@@ -272,14 +280,17 @@ const StatusPill = styled.span`
     align-items: center;
     justify-content: center;
     min-width: 76px;
-    height: 24px;
+    height: 28px;
     box-sizing: border-box;
     border-radius: 999px;
-    padding: 0 8px;
+    padding: 0 10px;
     background: ${(props) => (props.$read ? 'var(--bg-surface)' : 'var(--warning-bg)')};
     color: ${(props) => (props.$read ? 'var(--text)' : 'var(--warning-text)')};
+    font-family: inherit;
     font-size: 11px;
     font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
 `;
 
 const AlertTime = styled.span`
@@ -318,26 +329,31 @@ const AlertType = styled.span`
 
 const ActionGroup = styled.div`
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 6px;
     flex-wrap: wrap;
     justify-content: flex-end;
 `;
 
 const SmallButton = styled.button`
+    appearance: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 72px;
+    min-width: 74px;
     height: 28px;
     box-sizing: border-box;
     border: 1px solid var(--border);
     border-radius: 999px;
     background: var(--bg);
     color: var(--text-h);
+    font-family: inherit;
     font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
     padding: 0 9px;
     cursor: pointer;
+    white-space: nowrap;
 `;
 
 const DangerButton = styled(SmallButton)`
