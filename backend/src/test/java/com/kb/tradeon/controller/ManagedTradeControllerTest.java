@@ -45,7 +45,7 @@ class ManagedTradeControllerTest {
     void createsManagedTrade() throws Exception {
         LocalDate settlementDate = LocalDate.now().plusMonths(2);
         given(managedTradeService.create(eq(AUTH_HEADER), any()))
-                .willReturn(new ManagedTradeResponse(1L, "export", "US", "USD", 100000L, settlementDate, 1480.0, 1450.0, 3000000L, true, LocalDateTime.now()));
+                .willReturn(new ManagedTradeResponse(1L, "export", "US", "USD", 100000L, settlementDate, 1480.0, 1450.0, 3000000L, true, true, false, true, true, true, false, true, false, LocalDateTime.now()));
 
         mockMvc.perform(post("/api/trades")
                         .header("Authorization", AUTH_HEADER)
@@ -59,21 +59,32 @@ class ManagedTradeControllerTest {
                                   "settlementDate": "%s",
                                   "targetRate": 1480,
                                   "warningRate": 1450,
-                                  "lossLimitKrw": 3000000
+                                  "lossLimitKrw": 3000000,
+                                  "alertEnabled": true,
+                                  "hasContract": true,
+                                  "hasLetterOfCredit": false,
+                                  "settlementDateConfirmed": true,
+                                  "sme": true,
+                                  "paymentMethodConfirmed": true,
+                                  "repeatTrade": false,
+                                  "buyerCreditStable": true,
+                                  "collateralAvailable": false
                                 }
                                 """.formatted(settlementDate)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.tradeType").value("export"))
                 .andExpect(jsonPath("$.country").value("US"))
-                .andExpect(jsonPath("$.alertEnabled").value(true));
+                .andExpect(jsonPath("$.alertEnabled").value(true))
+                .andExpect(jsonPath("$.hasContract").value(true))
+                .andExpect(jsonPath("$.buyerCreditStable").value(true));
     }
 
     @Test
     void updatesManagedTrade() throws Exception {
         LocalDate settlementDate = LocalDate.now().plusMonths(2);
         given(managedTradeService.update(eq(AUTH_HEADER), eq(1L), any()))
-                .willReturn(new ManagedTradeResponse(1L, "export", "US", "USD", 100000L, settlementDate, 1490.0, 1460.0, 2500000L, false, LocalDateTime.now()));
+                .willReturn(new ManagedTradeResponse(1L, "export", "US", "USD", 100000L, settlementDate, 1490.0, 1460.0, 2500000L, false, false, true, true, true, false, true, false, true, LocalDateTime.now()));
 
         mockMvc.perform(put("/api/trades/1")
                         .header("Authorization", AUTH_HEADER)
@@ -88,12 +99,22 @@ class ManagedTradeControllerTest {
                                   "targetRate": 1490,
                                   "warningRate": 1460,
                                   "lossLimitKrw": 2500000,
-                                  "alertEnabled": false
+                                  "alertEnabled": false,
+                                  "hasContract": false,
+                                  "hasLetterOfCredit": true,
+                                  "settlementDateConfirmed": true,
+                                  "sme": true,
+                                  "paymentMethodConfirmed": false,
+                                  "repeatTrade": true,
+                                  "buyerCreditStable": false,
+                                  "collateralAvailable": true
                                 }
                                 """.formatted(settlementDate)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.targetRate").value(1490.0))
-                .andExpect(jsonPath("$.alertEnabled").value(false));
+                .andExpect(jsonPath("$.alertEnabled").value(false))
+                .andExpect(jsonPath("$.hasContract").value(false))
+                .andExpect(jsonPath("$.collateralAvailable").value(true));
 
         verify(managedTradeService).update(eq(AUTH_HEADER), eq(1L), any());
     }

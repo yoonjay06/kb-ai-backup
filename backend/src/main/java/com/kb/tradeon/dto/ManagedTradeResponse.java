@@ -17,6 +17,14 @@ public record ManagedTradeResponse(
         Double warningRate,
         Long lossLimitKrw,
         boolean alertEnabled,
+        boolean hasContract,
+        boolean hasLetterOfCredit,
+        boolean settlementDateConfirmed,
+        boolean sme,
+        boolean paymentMethodConfirmed,
+        boolean repeatTrade,
+        boolean buyerCreditStable,
+        boolean collateralAvailable,
         LocalDateTime createdAt
 ) {
 }

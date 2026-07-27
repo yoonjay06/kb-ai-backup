@@ -47,10 +47,14 @@ function toDashboardState(trade) {
         currency: trade.currency,
         trade_amount: trade.tradeAmount,
         settlement_date: trade.settlementDate,
-        has_contract: true,
-        has_letter_of_credit: false,
-        settlement_date_confirmed: true,
-        sme: true,
+        has_contract: trade.hasContract ?? true,
+        has_letter_of_credit: trade.hasLetterOfCredit ?? false,
+        settlement_date_confirmed: trade.settlementDateConfirmed ?? true,
+        sme: trade.sme ?? true,
+        payment_method_confirmed: trade.paymentMethodConfirmed ?? true,
+        repeat_trade: trade.repeatTrade ?? false,
+        buyer_credit_stable: trade.buyerCreditStable ?? true,
+        collateral_available: trade.collateralAvailable ?? false,
     };
 }
 

@@ -92,7 +92,15 @@ public class ManagedTradeService {
                 request.targetRate(),
                 request.warningRate(),
                 request.lossLimitKrw(),
-                request.alertEnabled()
+                request.alertEnabled(),
+                request.hasContract(),
+                request.hasLetterOfCredit(),
+                request.settlementDateConfirmed(),
+                request.sme(),
+                request.paymentMethodConfirmed(),
+                request.repeatTrade(),
+                request.buyerCreditStable(),
+                request.collateralAvailable()
         );
         ManagedTrade trade = managedTradeRepository.save(tradeToSave);
 
@@ -112,7 +120,15 @@ public class ManagedTradeService {
                 request.targetRate(),
                 request.warningRate(),
                 request.lossLimitKrw(),
-                request.alertEnabled()
+                request.alertEnabled(),
+                request.hasContract(),
+                request.hasLetterOfCredit(),
+                request.settlementDateConfirmed(),
+                request.sme(),
+                request.paymentMethodConfirmed(),
+                request.repeatTrade(),
+                request.buyerCreditStable(),
+                request.collateralAvailable()
         );
         return toResponse(managedTradeRepository.save(trade));
     }
@@ -499,6 +515,14 @@ public class ManagedTradeService {
                 trade.getWarningRate(),
                 trade.getLossLimitKrw(),
                 trade.isAlertEnabled(),
+                trade.isHasContract(),
+                trade.isHasLetterOfCredit(),
+                trade.isSettlementDateConfirmed(),
+                trade.isSme(),
+                trade.isPaymentMethodConfirmed(),
+                trade.isRepeatTrade(),
+                trade.isBuyerCreditStable(),
+                trade.isCollateralAvailable(),
                 trade.getCreatedAt()
         );
     }

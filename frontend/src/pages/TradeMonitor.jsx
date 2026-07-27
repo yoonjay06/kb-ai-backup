@@ -62,14 +62,14 @@ function toDashboardState(trade) {
         currency: trade.currency,
         trade_amount: trade.tradeAmount,
         settlement_date: trade.settlementDate,
-        has_contract: true,
-        has_letter_of_credit: false,
-        settlement_date_confirmed: true,
-        sme: true,
-        payment_method_confirmed: true,
-        repeat_trade: false,
-        buyer_credit_stable: true,
-        collateral_available: false,
+        has_contract: trade.hasContract ?? true,
+        has_letter_of_credit: trade.hasLetterOfCredit ?? false,
+        settlement_date_confirmed: trade.settlementDateConfirmed ?? true,
+        sme: trade.sme ?? true,
+        payment_method_confirmed: trade.paymentMethodConfirmed ?? true,
+        repeat_trade: trade.repeatTrade ?? false,
+        buyer_credit_stable: trade.buyerCreditStable ?? true,
+        collateral_available: trade.collateralAvailable ?? false,
     };
 }
 
@@ -151,6 +151,14 @@ export default function TradeMonitor() {
             warning_rate: String(trade.warningRate ?? ''),
             loss_limit_krw: String(trade.lossLimitKrw ?? ''),
             alert_enabled: trade.alertEnabled ?? true,
+            has_contract: trade.hasContract ?? true,
+            has_letter_of_credit: trade.hasLetterOfCredit ?? false,
+            settlement_date_confirmed: trade.settlementDateConfirmed ?? true,
+            sme: trade.sme ?? true,
+            payment_method_confirmed: trade.paymentMethodConfirmed ?? true,
+            repeat_trade: trade.repeatTrade ?? false,
+            buyer_credit_stable: trade.buyerCreditStable ?? true,
+            collateral_available: trade.collateralAvailable ?? false,
         });
     };
 
@@ -257,6 +265,43 @@ export default function TradeMonitor() {
                                         인앱 알림 사용
                                     </AlertToggle>
                                 </EditGrid>
+                                <ConditionPanel>
+                                    <ConditionTitle>상품 신청 조건</ConditionTitle>
+                                    <ConditionGrid>
+                                        <ConditionToggle>
+                                            <input type="checkbox" name="has_contract" checked={Boolean(editForm.has_contract)} onChange={handleEditChange} />
+                                            계약서 보유
+                                        </ConditionToggle>
+                                        <ConditionToggle>
+                                            <input type="checkbox" name="has_letter_of_credit" checked={Boolean(editForm.has_letter_of_credit)} onChange={handleEditChange} />
+                                            신용장 보유
+                                        </ConditionToggle>
+                                        <ConditionToggle>
+                                            <input type="checkbox" name="settlement_date_confirmed" checked={Boolean(editForm.settlement_date_confirmed)} onChange={handleEditChange} />
+                                            결제 예정일 확정
+                                        </ConditionToggle>
+                                        <ConditionToggle>
+                                            <input type="checkbox" name="sme" checked={Boolean(editForm.sme)} onChange={handleEditChange} />
+                                            중소기업
+                                        </ConditionToggle>
+                                        <ConditionToggle>
+                                            <input type="checkbox" name="payment_method_confirmed" checked={Boolean(editForm.payment_method_confirmed)} onChange={handleEditChange} />
+                                            결제 방식 확정
+                                        </ConditionToggle>
+                                        <ConditionToggle>
+                                            <input type="checkbox" name="repeat_trade" checked={Boolean(editForm.repeat_trade)} onChange={handleEditChange} />
+                                            반복 거래
+                                        </ConditionToggle>
+                                        <ConditionToggle>
+                                            <input type="checkbox" name="buyer_credit_stable" checked={Boolean(editForm.buyer_credit_stable)} onChange={handleEditChange} />
+                                            거래처 신용 양호
+                                        </ConditionToggle>
+                                        <ConditionToggle>
+                                            <input type="checkbox" name="collateral_available" checked={Boolean(editForm.collateral_available)} onChange={handleEditChange} />
+                                            담보/보증 가능
+                                        </ConditionToggle>
+                                    </ConditionGrid>
+                                </ConditionPanel>
                                 <EditActions>
                                     <DeleteButton type="button" onClick={handleEditCancel}>취소</DeleteButton>
                                     <EditButton type="button" onClick={(event) => handleEditSave(event, trade)} disabled={savingId === trade.tradeId}>
@@ -299,4 +344,8 @@ const EditGrid = styled.div`display: grid; grid-template-columns: repeat(3, minm
 const EditField = styled.label`display: grid; gap: 5px; span { color: var(--text); font-size: 11px; font-weight: 700; }`;
 const EditInput = styled.input`width: 100%; border: 1px solid var(--border); border-radius: var(--radius-button); background: var(--bg); color: var(--text-h); font-size: 13px; padding: 9px 10px; outline: none; &:focus { border-color: var(--accent); }`;
 const AlertToggle = styled.label`display: flex; align-items: center; gap: 8px; color: var(--text-h); font-size: 13px; font-weight: 700; padding-top: 18px; input { width: 16px; height: 16px; accent-color: var(--accent); }`;
+const ConditionPanel = styled.div`margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px;`;
+const ConditionTitle = styled.p`color: var(--text); font-size: 11px; font-weight: 700; margin-bottom: 8px;`;
+const ConditionGrid = styled.div`display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; @media (max-width: 820px) { grid-template-columns: repeat(2, minmax(0, 1fr)); } @media (max-width: 520px) { grid-template-columns: 1fr; }`;
+const ConditionToggle = styled.label`display: flex; align-items: center; gap: 7px; min-height: 32px; border: 1px solid var(--border); border-radius: var(--radius-button); background: var(--bg); color: var(--text-h); font-size: 12px; font-weight: 700; padding: 0 9px; input { width: 15px; height: 15px; accent-color: var(--accent); }`;
 const EditActions = styled.div`display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px;`;

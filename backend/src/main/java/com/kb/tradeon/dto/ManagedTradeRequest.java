@@ -47,6 +47,30 @@ public record ManagedTradeRequest(
         Long lossLimitKrw,
 
         @Schema(description = "인앱 알림 사용 여부", example = "true")
-        Boolean alertEnabled
+        Boolean alertEnabled,
+
+        @Schema(description = "계약서 보유 여부", example = "true")
+        Boolean hasContract,
+
+        @Schema(description = "신용장 보유 여부", example = "false")
+        Boolean hasLetterOfCredit,
+
+        @Schema(description = "결제 예정일 확정 여부", example = "true")
+        Boolean settlementDateConfirmed,
+
+        @Schema(description = "중소기업 여부", example = "true")
+        Boolean sme,
+
+        @Schema(description = "결제 방식 확정 여부", example = "true")
+        Boolean paymentMethodConfirmed,
+
+        @Schema(description = "반복 거래 여부", example = "false")
+        Boolean repeatTrade,
+
+        @Schema(description = "거래 상대방 신용 상태 양호 여부", example = "true")
+        Boolean buyerCreditStable,
+
+        @Schema(description = "담보 또는 보증 제공 가능 여부", example = "false")
+        Boolean collateralAvailable
 ) {
 }

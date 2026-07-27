@@ -104,6 +104,14 @@ export async function createManagedTrade(formData) {
         warningRate: toOptionalNumber(formData.warningRate ?? formData.warning_rate),
         lossLimitKrw: toOptionalNumber(formData.lossLimitKrw ?? formData.loss_limit_krw),
         alertEnabled: formData.alertEnabled ?? formData.alert_enabled ?? true,
+        hasContract: Boolean(formData.hasContract ?? formData.has_contract),
+        hasLetterOfCredit: Boolean(formData.hasLetterOfCredit ?? formData.has_letter_of_credit),
+        settlementDateConfirmed: Boolean(formData.settlementDateConfirmed ?? formData.settlement_date_confirmed),
+        sme: Boolean(formData.sme),
+        paymentMethodConfirmed: Boolean(formData.paymentMethodConfirmed ?? formData.payment_method_confirmed),
+        repeatTrade: Boolean(formData.repeatTrade ?? formData.repeat_trade),
+        buyerCreditStable: Boolean(formData.buyerCreditStable ?? formData.buyer_credit_stable),
+        collateralAvailable: Boolean(formData.collateralAvailable ?? formData.collateral_available),
     };
 
     const response = await fetch(`${API_BASE_URL}/api/trades`, {
@@ -156,6 +164,14 @@ export async function updateManagedTrade(tradeId, formData) {
         warningRate: toOptionalNumber(formData.warningRate ?? formData.warning_rate),
         lossLimitKrw: toOptionalNumber(formData.lossLimitKrw ?? formData.loss_limit_krw),
         alertEnabled: formData.alertEnabled ?? formData.alert_enabled ?? true,
+        hasContract: Boolean(formData.hasContract ?? formData.has_contract),
+        hasLetterOfCredit: Boolean(formData.hasLetterOfCredit ?? formData.has_letter_of_credit),
+        settlementDateConfirmed: Boolean(formData.settlementDateConfirmed ?? formData.settlement_date_confirmed),
+        sme: Boolean(formData.sme),
+        paymentMethodConfirmed: Boolean(formData.paymentMethodConfirmed ?? formData.payment_method_confirmed),
+        repeatTrade: Boolean(formData.repeatTrade ?? formData.repeat_trade),
+        buyerCreditStable: Boolean(formData.buyerCreditStable ?? formData.buyer_credit_stable),
+        collateralAvailable: Boolean(formData.collateralAvailable ?? formData.collateral_available),
     };
 
     const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}`, {
