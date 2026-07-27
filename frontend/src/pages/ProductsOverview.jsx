@@ -151,7 +151,7 @@ const ProductGrid = styled.div`
 
 const ProductCard = styled.button`
     display: grid;
-    grid-template-rows: auto 50px 72px 1fr auto;
+    grid-template-rows: auto 52px 76px 1fr auto;
     width: 100%;
     height: 100%;
     min-height: 318px;
@@ -193,18 +193,29 @@ const ProductMeta = styled.div`
 `;
 
 const TradeBadge = styled.span`
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    height: 25px;
+    box-sizing: border-box;
     font-size: 12px;
     font-weight: 700;
-    padding: 4px 8px;
+    padding: 0 8px;
     border-radius: 999px;
     color: var(--accent);
     background: var(--accent-soft);
 `;
 
 const Category = styled.span`
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 25px;
+    box-sizing: border-box;
     font-size: 12px;
     font-weight: 700;
-    padding: 4px 8px;
+    padding: 0 8px;
     border-radius: 999px;
     color: var(--text);
     background: var(--bg);
@@ -215,13 +226,14 @@ const Likelihood = styled.span`
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    width: fit-content;
-    max-width: 128px;
+    min-width: 118px;
+    max-width: 136px;
     min-height: 25px;
+    box-sizing: border-box;
     font-size: 12px;
     font-weight: 700;
     line-height: 1.35;
-    padding: 4px 8px;
+    padding: 0 8px;
     border-radius: 999px;
     color: var(--success-text);
     background: var(--success-bg);
@@ -234,6 +246,7 @@ const ProductName = styled.h2`
     font-size: 19px;
     line-height: 1.3;
     margin-bottom: 8px;
+    overflow: hidden;
 `;
 
 const ProductDescription = styled.p`
@@ -277,6 +290,8 @@ const PreviewList = styled.ul`
 
 const DetailCue = styled.span`
     display: inline-flex;
+    align-items: center;
+    min-height: 28px;
     font-size: 13px;
     font-weight: 800;
     color: var(--accent);

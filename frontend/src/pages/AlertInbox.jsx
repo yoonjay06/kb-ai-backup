@@ -3,17 +3,35 @@ import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import {
     deleteTradeAlert,
+    fetchManagedTrades,
     fetchTradeAlerts,
     getStoredAuth,
     markTradeAlertRead,
     markTradeAlertUnread,
 } from '../services/api';
 
+const ALERT_TYPE_LABELS = {
+    LOSS_LIMIT: '손실한도 초과',
+    WARNING_RATE: '주의환율 진입',
+};
+
+const TRADE_TYPE_LABELS = {
+    export: '수출',
+    import: '수입',
+};
+
+const COUNTRY_LABELS = {
+    US: '미국',
+    CN: '중국',
+    JP: '일본',
+};
+
 function formatDateTime(value) {
     if (!value) return '-';
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return value;
     return new Intl.DateTimeFormat('ko-KR', {
+        year: 'numeric',
         month: '2-digit',
         day: '2-digit',
         hour: '2-digit',
@@ -21,19 +39,40 @@ function formatDateTime(value) {
     }).format(date);
 }
 
+function toDashboardState(trade) {
+    return {
+        managedTradeId: trade.tradeId ?? trade.id,
+        trade_type: trade.tradeType,
+        country: trade.country,
+        currency: trade.currency,
+        trade_amount: trade.tradeAmount,
+        settlement_date: trade.settlementDate,
+        has_contract: true,
+        has_letter_of_credit: false,
+        settlement_date_confirmed: true,
+        sme: true,
+    };
+}
+
 export default function AlertInbox() {
     const navigate = useNavigate();
     const [auth] = useState(() => getStoredAuth());
     const [alerts, setAlerts] = useState([]);
+    const [trades, setTrades] = useState([]);
     const [status, setStatus] = useState('loading');
 
     const unreadCount = useMemo(() => alerts.filter((alert) => !alert.read).length, [alerts]);
+    const tradeMap = useMemo(
+        () => new Map(trades.map((trade) => [trade.tradeId ?? trade.id, trade])),
+        [trades]
+    );
 
     const loadAlerts = () => {
         setStatus('loading');
-        fetchTradeAlerts()
-            .then((result) => {
-                setAlerts(result);
+        Promise.all([fetchTradeAlerts(), fetchManagedTrades()])
+            .then(([alertResult, tradeResult]) => {
+                setAlerts(alertResult);
+                setTrades(tradeResult);
                 setStatus('success');
             })
             .catch(() => setStatus('error'));
@@ -59,6 +98,26 @@ export default function AlertInbox() {
     const removeAlert = async (alertId) => {
         await deleteTradeAlert(alertId);
         setAlerts((current) => current.filter((alert) => alert.id !== alertId));
+    };
+
+    const tradeSummary = (alert) => {
+        const trade = tradeMap.get(alert.tradeId);
+        if (!trade) {
+            return '삭제되었거나 확인할 수 없는 거래';
+        }
+
+        const country = COUNTRY_LABELS[trade.country] ?? trade.country;
+        const tradeType = TRADE_TYPE_LABELS[trade.tradeType] ?? trade.tradeType;
+        return `${country} ${tradeType} · ${trade.currency} ${Number(trade.tradeAmount).toLocaleString()} · 결제 ${trade.settlementDate}`;
+    };
+
+    const openTrade = (alert) => {
+        const trade = tradeMap.get(alert.tradeId);
+        if (!trade) {
+            navigate('/trades');
+            return;
+        }
+        navigate('/dashboard', { state: toDashboardState(trade) });
     };
 
     return (
@@ -89,10 +148,13 @@ export default function AlertInbox() {
                                 <AlertTime>{formatDateTime(alert.createdAt)}</AlertTime>
                             </AlertTop>
                             <AlertMessage>{alert.message}</AlertMessage>
-                            <AlertMeta>거래 #{alert.tradeId} · {alert.alertType}</AlertMeta>
+                            <AlertMeta>
+                                <span>{tradeSummary(alert)}</span>
+                                <AlertType>{ALERT_TYPE_LABELS[alert.alertType] ?? alert.alertType}</AlertType>
+                            </AlertMeta>
                         </AlertBody>
                         <ActionGroup>
-                            <SmallButton type="button" onClick={() => navigate('/trades')}>
+                            <SmallButton type="button" onClick={() => openTrade(alert)}>
                                 거래 보기
                             </SmallButton>
                             <SmallButton type="button" onClick={() => toggleRead(alert)}>
@@ -136,9 +198,15 @@ const SubTitle = styled.p`
 `;
 
 const UnreadBadge = styled.span`
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
+    min-width: 86px;
+    height: 30px;
+    box-sizing: border-box;
     border-radius: 999px;
-    padding: 6px 10px;
+    padding: 0 10px;
     background: var(--warning-bg);
     color: var(--warning-text);
     font-size: 12px;
@@ -200,8 +268,14 @@ const AlertTop = styled.div`
 `;
 
 const StatusPill = styled.span`
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 76px;
+    height: 24px;
+    box-sizing: border-box;
     border-radius: 999px;
-    padding: 3px 8px;
+    padding: 0 8px;
     background: ${(props) => (props.$read ? 'var(--bg-surface)' : 'var(--warning-bg)')};
     color: ${(props) => (props.$read ? 'var(--text)' : 'var(--warning-text)')};
     font-size: 11px;
@@ -220,9 +294,26 @@ const AlertMessage = styled.p`
 `;
 
 const AlertMeta = styled.p`
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
     margin-top: 5px;
     color: var(--text);
     font-size: 12px;
+`;
+
+const AlertType = styled.span`
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 22px;
+    border-radius: 999px;
+    padding: 0 8px;
+    background: var(--bg-surface);
+    color: var(--text-h);
+    font-size: 11px;
+    font-weight: 700;
 `;
 
 const ActionGroup = styled.div`
@@ -234,12 +325,18 @@ const ActionGroup = styled.div`
 `;
 
 const SmallButton = styled.button`
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 72px;
+    height: 28px;
+    box-sizing: border-box;
     border: 1px solid var(--border);
     border-radius: 999px;
     background: var(--bg);
     color: var(--text-h);
     font-size: 12px;
-    padding: 5px 9px;
+    padding: 0 9px;
     cursor: pointer;
 `;
 

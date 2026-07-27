@@ -123,6 +123,14 @@ export async function fetchManagedTradeStatuses() {
     return response.json();
 }
 
+export async function fetchManagedTrades() {
+    const response = await fetch(`${API_BASE_URL}/api/trades`, { headers: authHeaders() });
+    if (!response.ok) {
+        throw await parseError(response, '거래 목록 조회에 실패했습니다.');
+    }
+    return response.json();
+}
+
 export async function fetchManagedTradeStatus(tradeId) {
     const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}/status`, { headers: authHeaders() });
     if (!response.ok) {
