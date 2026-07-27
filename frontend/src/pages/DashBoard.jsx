@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import styled from 'styled-components';
 import { fetchManagedTradeStatus, fetchTradeRiskConsult } from '../services/api';
-import { findTradeFinanceProduct } from '../data/tradeFinanceProducts';
+import { mergeTradeFinanceProduct, tradeFinanceProductPath } from '../data/tradeFinanceProducts';
 import { useDarkMode } from '../hooks/useDarkMode';
 
 function formatKrw(value) {
@@ -17,16 +17,6 @@ function cleanReportLine(line) {
         .replace(/^\*\s*/, '')
         .replace(/\*\*/g, '')
         .trim();
-}
-
-function enrichProduct(product) {
-    const catalogProduct = findTradeFinanceProduct(product.id ?? product.name);
-    return catalogProduct ? { ...catalogProduct, ...product } : product;
-}
-
-function productDetailPath(product) {
-    const catalogProduct = findTradeFinanceProduct(product.id ?? product.name);
-    return `/product/${catalogProduct?.id ?? encodeURIComponent(product.id ?? product.name)}`;
 }
 
 function ReportContent({ text }) {
@@ -128,7 +118,7 @@ export default function Dashboard() {
     const displayedActions = managedStatus?.todayActions?.length ? managedStatus.todayActions : action_items;
     const displayedExposure = managedStatus?.estimatedLossKrw ?? risk_exposure.amount_krw;
     const displayedCurrentRate = managedStatus?.currentRate ?? volatility_analysis.current_rate;
-    const displayProducts = matched_products.map(enrichProduct);
+    const displayProducts = (matched_products ?? []).map(mergeTradeFinanceProduct);
     const hedgeScenarios = data.hedge_scenarios ?? [];
 
     return (
@@ -159,7 +149,7 @@ export default function Dashboard() {
             <Card>
                 <CardLabel>오늘 해야 할 일</CardLabel>
                 <ActionList>
-                    {displayedActions.map((action) => (
+                    {(displayedActions ?? []).map((action) => (
                         <li key={action}>{action}</li>
                     ))}
                 </ActionList>
@@ -201,7 +191,7 @@ export default function Dashboard() {
             <Card>
                 <CardLabel>추천 전략</CardLabel>
                 <StrategyList>
-                    {recommended_strategy.map((strategy) => (
+                    {(recommended_strategy ?? []).map((strategy) => (
                         <li key={strategy}>{strategy}</li>
                     ))}
                 </StrategyList>
@@ -229,7 +219,7 @@ export default function Dashboard() {
 
             <SectionTitle>신청 가능성 기준 추천 상품</SectionTitle>
             {displayProducts.map((product) => (
-                <ProductCard key={product.name} onClick={() => navigate(productDetailPath(product), { state: product })}>
+                <ProductCard key={product.name} onClick={() => navigate(tradeFinanceProductPath(product), { state: product })}>
                     <ProductTop>
                         <ProductName>{product.name}</ProductName>
                         <Likelihood>{product.application_likelihood}</Likelihood>

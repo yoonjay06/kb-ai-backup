@@ -1,7 +1,7 @@
 // src/pages/ProductDetail.jsx
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import styled from 'styled-components';
-import { findTradeFinanceProduct } from '../data/tradeFinanceProducts';
+import { mergeTradeFinanceProduct } from '../data/tradeFinanceProducts';
 
 const tradeTypeLabel = {
     export: '수출',
@@ -13,10 +13,9 @@ export default function ProductDetail() {
     const location = useLocation();
     const navigate = useNavigate();
     const { id } = useParams();
-    const catalogProduct = findTradeFinanceProduct(id ?? location.state?.id ?? location.state?.name);
-    const product = catalogProduct ? { ...catalogProduct, ...(location.state ?? {}) } : location.state;
+    const product = mergeTradeFinanceProduct(location.state ?? { id });
 
-    if (!product) {
+    if (!product?.name) {
         return (
             <Wrapper>
                 <BackButton type="button" onClick={() => navigate('/products')}>상품 안내로 돌아가기</BackButton>

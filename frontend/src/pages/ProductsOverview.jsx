@@ -150,8 +150,11 @@ const ProductGrid = styled.div`
 `;
 
 const ProductCard = styled.button`
+    display: grid;
+    grid-template-rows: auto 50px 72px 1fr auto;
     width: 100%;
-    min-height: 260px;
+    height: 100%;
+    min-height: 318px;
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
     padding: 1rem 1.1rem;
@@ -166,6 +169,11 @@ const ProductCard = styled.button`
         transform: translateY(-1px);
         box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
     }
+
+    @media (max-width: 560px) {
+        grid-template-rows: auto auto auto auto auto;
+        min-height: 0;
+    }
 `;
 
 const ProductTop = styled.div`
@@ -173,6 +181,7 @@ const ProductTop = styled.div`
     justify-content: space-between;
     align-items: flex-start;
     gap: 0.75rem;
+    min-height: 30px;
     margin-bottom: 12px;
 `;
 
@@ -180,6 +189,7 @@ const ProductMeta = styled.div`
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+    min-width: 0;
 `;
 
 const TradeBadge = styled.span`
@@ -201,8 +211,13 @@ const Category = styled.span`
 `;
 
 const Likelihood = styled.span`
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
+    width: fit-content;
     max-width: 128px;
+    min-height: 25px;
     font-size: 12px;
     font-weight: 700;
     line-height: 1.35;
@@ -214,13 +229,14 @@ const Likelihood = styled.span`
 `;
 
 const ProductName = styled.h2`
+    display: flex;
+    align-items: flex-start;
     font-size: 19px;
     line-height: 1.3;
     margin-bottom: 8px;
 `;
 
 const ProductDescription = styled.p`
-    min-height: 46px;
     font-size: 13px;
     color: var(--text);
     line-height: 1.65;
@@ -230,6 +246,7 @@ const ProductDescription = styled.p`
 const PreviewGrid = styled.div`
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
     gap: 10px;
     margin-bottom: 1rem;
 

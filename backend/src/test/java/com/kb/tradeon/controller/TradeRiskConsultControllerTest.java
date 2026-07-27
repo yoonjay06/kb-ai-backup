@@ -1,6 +1,7 @@
 package com.kb.tradeon.controller;
 
 import com.kb.tradeon.dto.ProductRecommendationResponse;
+import com.kb.tradeon.dto.HedgeScenarioResponse;
 import com.kb.tradeon.dto.TradeRiskConsultRequest;
 import com.kb.tradeon.dto.TradeRiskConsultResponse;
 import com.kb.tradeon.service.LlmReportService;
@@ -61,6 +62,7 @@ class TradeRiskConsultControllerTest {
                                 List.of("수출입계약서", "사업자등록증")
                         )),
                         false,
+                        List.of(new HedgeScenarioResponse("30% forward", 30, -2600000L, 3100000L, null)),
                         List.of("simulate_hedge_scenarios"),
                         "상담 리포트"
                 ));
@@ -91,6 +93,8 @@ class TradeRiskConsultControllerTest {
                 .andExpect(jsonPath("$.recommendedProducts[0].applicationLikelihood").value("신청 가능성 높음"))
                 .andExpect(jsonPath("$.recommendedProducts[0].documentChecklist[0]").value("수출입계약서"))
                 .andExpect(jsonPath("$.llmFallback").value(false))
+                .andExpect(jsonPath("$.hedgeScenarios[0].label").value("30% forward"))
+                .andExpect(jsonPath("$.hedgeScenarios[0].hedgeRatioPct").value(30))
                 .andExpect(jsonPath("$.llmToolCalls[0]").value("simulate_hedge_scenarios"))
                 .andExpect(jsonPath("$.report").value("상담 리포트"));
 

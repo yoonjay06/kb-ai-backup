@@ -153,9 +153,15 @@ export const tradeFinanceProducts = [
 
 function normalizeProductKey(value) {
     return decodeURIComponent(value ?? '')
-        .replace(/\s+/g, '')
         .replace(/[\s()/.-]/g, '')
         .toLowerCase();
+}
+
+function hasMeaningfulValue(value) {
+    if (Array.isArray(value)) {
+        return value.length > 0;
+    }
+    return value !== undefined && value !== null && value !== '';
 }
 
 export function findTradeFinanceProduct(productIdOrName) {
@@ -167,4 +173,24 @@ export function findTradeFinanceProduct(productIdOrName) {
         const productName = normalizeProductKey(product.name);
         return product.id === decoded || product.name === decoded || productId === normalized || productName === normalized;
     });
+}
+
+export function mergeTradeFinanceProduct(product) {
+    const catalogProduct = findTradeFinanceProduct(product?.id ?? product?.name);
+    if (!catalogProduct) {
+        return product;
+    }
+
+    return Object.entries(product ?? {}).reduce((merged, [key, value]) => {
+        if (hasMeaningfulValue(value)) {
+            return { ...merged, [key]: value };
+        }
+        return merged;
+    }, { ...catalogProduct });
+}
+
+export function tradeFinanceProductPath(product) {
+    const mergedProduct = mergeTradeFinanceProduct(product);
+    const routeKey = mergedProduct?.id ?? mergedProduct?.name ?? '';
+    return `/product/${encodeURIComponent(routeKey)}`;
 }
