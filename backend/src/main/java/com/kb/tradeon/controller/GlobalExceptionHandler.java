@@ -3,6 +3,7 @@ package com.kb.tradeon.controller;
 import com.kb.tradeon.dto.ErrorResponse;
 import com.kb.tradeon.dto.ErrorResponse.FieldErrorResponse;
 import com.kb.tradeon.service.AuthenticationRequiredException;
+import com.kb.tradeon.service.AuthorizationDeniedException;
 import com.kb.tradeon.service.DuplicateUsernameException;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.http.HttpStatus;
@@ -27,23 +28,23 @@ public class GlobalExceptionHandler {
                 .stream()
                 .map(error -> new FieldErrorResponse(
                         error.getField(),
-                        Optional.ofNullable(error.getDefaultMessage()).orElse("올바르지 않은 값입니다.")
+                        Optional.ofNullable(error.getDefaultMessage()).orElse("Invalid request value.")
                 ))
                 .toList();
 
-        return ErrorResponse.of("VALIDATION_ERROR", "요청 값이 올바르지 않습니다.", errors);
+        return ErrorResponse.of("VALIDATION_ERROR", "Invalid request value.", errors);
     }
 
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     @ExceptionHandler(HandlerMethodValidationException.class)
     public ErrorResponse handleMethodValidation(HandlerMethodValidationException e) {
-        return ErrorResponse.of("VALIDATION_ERROR", "요청 값이 올바르지 않습니다.", List.of());
+        return ErrorResponse.of("VALIDATION_ERROR", "Invalid request value.", List.of());
     }
 
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ErrorResponse handleNotReadable(HttpMessageNotReadableException e) {
-        return ErrorResponse.of("INVALID_JSON", "요청 JSON 형식이 올바르지 않습니다.");
+        return ErrorResponse.of("INVALID_JSON", "Invalid JSON request body.");
     }
 
     @ResponseStatus(HttpStatus.NOT_FOUND)
@@ -56,6 +57,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AuthenticationRequiredException.class)
     public ErrorResponse handleUnauthorized(AuthenticationRequiredException e) {
         return ErrorResponse.of("UNAUTHORIZED", e.getMessage());
+    }
+
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    @ExceptionHandler(AuthorizationDeniedException.class)
+    public ErrorResponse handleForbidden(AuthorizationDeniedException e) {
+        return ErrorResponse.of("FORBIDDEN", e.getMessage());
     }
 
     @ResponseStatus(HttpStatus.CONFLICT)

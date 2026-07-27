@@ -7,7 +7,6 @@ import com.kb.tradeon.dto.ManagedTradeHistorySummaryResponse;
 import com.kb.tradeon.dto.PortfolioCurrencyExposureResponse;
 import com.kb.tradeon.dto.PortfolioRiskResponse;
 import com.kb.tradeon.dto.TradeAlertResponse;
-import com.kb.tradeon.dto.TradeDocumentChecklistItemResponse;
 import com.kb.tradeon.dto.TradeTodayActionResponse;
 import com.kb.tradeon.service.ManagedTradeService;
 import org.junit.jupiter.api.Test;
@@ -280,54 +279,13 @@ class ManagedTradeControllerTest {
     }
 
     @Test
-    void returnsDocumentChecklist() throws Exception {
-        LocalDateTime updatedAt = LocalDateTime.now();
-        given(managedTradeService.findDocumentChecklist(AUTH_HEADER, 1L, "fx-insurance"))
-                .willReturn(List.of(new TradeDocumentChecklistItemResponse(2L, 1L, "fx-insurance", "환변동보험", "수출입계약서", true, updatedAt)));
-
-        mockMvc.perform(get("/api/trades/1/document-checklist")
-                        .queryParam("productKey", "fx-insurance")
-                        .header("Authorization", AUTH_HEADER))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].productKey").value("fx-insurance"))
-                .andExpect(jsonPath("$[0].documentName").value("수출입계약서"))
-                .andExpect(jsonPath("$[0].checked").value(true));
-
-        verify(managedTradeService).findDocumentChecklist(AUTH_HEADER, 1L, "fx-insurance");
-    }
-
-    @Test
-    void updatesDocumentChecklist() throws Exception {
-        LocalDateTime updatedAt = LocalDateTime.now();
-        given(managedTradeService.updateDocumentChecklist(eq(AUTH_HEADER), eq(1L), any()))
-                .willReturn(new TradeDocumentChecklistItemResponse(2L, 1L, "fx-insurance", "환변동보험", "수출입계약서", true, updatedAt));
-
-        mockMvc.perform(put("/api/trades/1/document-checklist")
-                        .header("Authorization", AUTH_HEADER)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "productKey": "fx-insurance",
-                                  "productName": "환변동보험",
-                                  "documentName": "수출입계약서",
-                                  "checked": true
-                                }
-                                """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.productKey").value("fx-insurance"))
-                .andExpect(jsonPath("$.checked").value(true));
-
-        verify(managedTradeService).updateDocumentChecklist(eq(AUTH_HEADER), eq(1L), any());
-    }
-
-    @Test
     void refreshesManagedTradeStatuses() throws Exception {
-        given(managedTradeService.refreshAllTradeStatuses()).willReturn(3);
+        given(managedTradeService.refreshAllTradeStatusesForAdmin(AUTH_HEADER)).willReturn(3);
 
-        mockMvc.perform(post("/api/trades/refresh-statuses"))
+        mockMvc.perform(post("/api/trades/refresh-statuses").header("Authorization", AUTH_HEADER))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.refreshedCount").value(3));
 
-        verify(managedTradeService).refreshAllTradeStatuses();
+        verify(managedTradeService).refreshAllTradeStatusesForAdmin(AUTH_HEADER);
     }
 }

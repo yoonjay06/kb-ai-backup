@@ -5,7 +5,6 @@ import com.kb.tradeon.domain.AppUser;
 import com.kb.tradeon.domain.ManagedTrade;
 import com.kb.tradeon.domain.ManagedTradeHistory;
 import com.kb.tradeon.domain.TradeAlert;
-import com.kb.tradeon.domain.TradeDocumentChecklistItem;
 import com.kb.tradeon.domain.TradeTodayActionItem;
 import com.kb.tradeon.dto.ManagedTradeHistorySummaryResponse;
 import com.kb.tradeon.dto.ManagedTradeHistoryResponse;
@@ -15,8 +14,6 @@ import com.kb.tradeon.dto.ManagedTradeStatusResponse;
 import com.kb.tradeon.dto.PortfolioCurrencyExposureResponse;
 import com.kb.tradeon.dto.PortfolioRiskResponse;
 import com.kb.tradeon.dto.TradeAlertResponse;
-import com.kb.tradeon.dto.TradeDocumentChecklistItemResponse;
-import com.kb.tradeon.dto.TradeDocumentChecklistUpdateRequest;
 import com.kb.tradeon.dto.TradeTodayActionResponse;
 import com.kb.tradeon.dto.TradeTodayActionUpdateRequest;
 import com.kb.tradeon.repository.ManagedTradeHistoryRepository;
@@ -329,44 +326,6 @@ public class ManagedTradeService {
         tradeAlertRepository.delete(alert);
     }
 
-    public List<TradeDocumentChecklistItemResponse> findDocumentChecklist(
-            String authorizationHeader,
-            Long tradeId,
-            String productKey
-    ) {
-        AppUser user = authService.requireUser(authorizationHeader);
-        ManagedTrade trade = findTradeForUser(tradeId, user);
-        return tradeDocumentChecklistRepository.findByUserAndTradeAndProductKeyOrderByDocumentName(user, trade, productKey)
-                .stream()
-                .map(TradeDocumentChecklistItemResponse::from)
-                .toList();
-    }
-
-    public TradeDocumentChecklistItemResponse updateDocumentChecklist(
-            String authorizationHeader,
-            Long tradeId,
-            TradeDocumentChecklistUpdateRequest request
-    ) {
-        AppUser user = authService.requireUser(authorizationHeader);
-        ManagedTrade trade = findTradeForUser(tradeId, user);
-        TradeDocumentChecklistItem item = tradeDocumentChecklistRepository
-                .findByUserAndTradeAndProductKeyAndDocumentName(user, trade, request.productKey(), request.documentName())
-                .map(existing -> {
-                    existing.update(request.checked(), request.productName());
-                    return existing;
-                })
-                .orElseGet(() -> new TradeDocumentChecklistItem(
-                        user,
-                        trade,
-                        request.productKey(),
-                        request.productName(),
-                        request.documentName(),
-                        request.checked()
-                ));
-
-        return TradeDocumentChecklistItemResponse.from(tradeDocumentChecklistRepository.save(item));
-    }
-
     public int refreshAllTradeStatuses() {
         Map<String, RateSnapshot> rateSnapshots = new ConcurrentHashMap<>();
         List<ManagedTrade> trades = managedTradeRepository.findAllByOrderByCreatedAtDesc();
@@ -376,6 +335,11 @@ public class ManagedTradeService {
             persistMonitoringResult(trade, status);
         });
         return trades.size();
+    }
+
+    public int refreshAllTradeStatusesForAdmin(String authorizationHeader) {
+        authService.requireAdmin(authorizationHeader);
+        return refreshAllTradeStatuses();
     }
 
     public void delete(String authorizationHeader, Long id) {

@@ -207,7 +207,9 @@ export default function TradeMonitor() {
                     <SubTitle>등록한 거래의 환율 상태를 확인하고 다시 분석할 수 있습니다.</SubTitle>
                 </div>
                 <ButtonGroup>
-                    <OutlineButton type="button" onClick={handleRefreshStatuses}>상태 갱신</OutlineButton>
+                    {auth.role === 'ADMIN' && (
+                        <OutlineButton type="button" onClick={handleRefreshStatuses}>상태 갱신</OutlineButton>
+                    )}
                     <PrimaryButton type="button" onClick={() => navigate('/new')}>거래 등록</PrimaryButton>
                 </ButtonGroup>
             </HeaderRow>

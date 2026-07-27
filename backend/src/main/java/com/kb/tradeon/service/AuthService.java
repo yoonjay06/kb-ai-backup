@@ -67,6 +67,15 @@ public class AuthService {
                 .orElseThrow(() -> new AuthenticationRequiredException("\uB85C\uADF8\uC778\uC774 \uD544\uC694\uD569\uB2C8\uB2E4."));
     }
 
+    @Transactional(readOnly = true)
+    public AppUser requireAdmin(String authorizationHeader) {
+        AppUser user = requireUser(authorizationHeader);
+        if (user.getRole() != UserRole.ADMIN) {
+            throw new AuthorizationDeniedException("\uAD00\uB9AC\uC790 \uAD8C\uD55C\uC774 \uD544\uC694\uD569\uB2C8\uB2E4.");
+        }
+        return user;
+    }
+
     @Transactional
     public void ensureSeedUser(String username, String password, String displayName, UserRole role) {
         String normalizedUsername = normalizeUsername(username);

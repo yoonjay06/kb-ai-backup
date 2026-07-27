@@ -284,29 +284,6 @@ export async function deleteTradeAlert(alertId) {
     }
 }
 
-export async function fetchTradeDocumentChecklist(tradeId, productKey) {
-    const params = new URLSearchParams({ productKey: String(productKey) });
-    const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}/document-checklist?${params}`, {
-        headers: authHeaders(),
-    });
-    if (!response.ok) {
-        throw await parseError(response, '서류 체크리스트 조회에 실패했습니다.');
-    }
-    return response.json();
-}
-
-export async function updateTradeDocumentChecklist(tradeId, payload) {
-    const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}/document-checklist`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...authHeaders() },
-        body: JSON.stringify(payload),
-    });
-    if (!response.ok) {
-        throw await parseError(response, '서류 체크 상태 저장에 실패했습니다.');
-    }
-    return response.json();
-}
-
 export async function fetchProfileDocumentChecklist() {
     const response = await fetch(`${API_BASE_URL}/api/profile/document-checklist`, { headers: authHeaders() });
     if (!response.ok) {
@@ -328,7 +305,10 @@ export async function updateProfileDocumentChecklist(payload) {
 }
 
 export async function refreshManagedTradeStatuses() {
-    const response = await fetch(`${API_BASE_URL}/api/trades/refresh-statuses`, { method: 'POST' });
+    const response = await fetch(`${API_BASE_URL}/api/trades/refresh-statuses`, {
+        method: 'POST',
+        headers: authHeaders(),
+    });
     if (!response.ok) {
         throw await parseError(response, '거래 상태 갱신에 실패했습니다.');
     }
