@@ -164,6 +164,18 @@ function hasMeaningfulValue(value) {
     return value !== undefined && value !== null && value !== '';
 }
 
+const CONTEXTUAL_RECOMMENDATION_FIELDS = new Set([
+    'application_likelihood',
+    'eligibility_reasons',
+    'missing_conditions',
+    'readiness_score',
+    'next_step',
+]);
+
+function mergeUniqueList(primary = [], secondary = []) {
+    return [...primary, ...secondary].filter((item, index, list) => list.indexOf(item) === index);
+}
+
 export function findTradeFinanceProduct(productIdOrName) {
     const decoded = decodeURIComponent(productIdOrName ?? '');
     const normalized = normalizeProductKey(decoded);
@@ -176,21 +188,40 @@ export function findTradeFinanceProduct(productIdOrName) {
 }
 
 export function mergeTradeFinanceProduct(product) {
-    const catalogProduct = findTradeFinanceProduct(product?.id ?? product?.name);
+    const catalogProduct = findTradeFinanceProduct(product?.id) ?? findTradeFinanceProduct(product?.name);
     if (!catalogProduct) {
         return product;
     }
 
-    return Object.entries(product ?? {}).reduce((merged, [key, value]) => {
-        if (hasMeaningfulValue(value)) {
-            return { ...merged, [key]: value };
+    const originalId = product?.id;
+    const merged = Object.entries(product ?? {}).reduce((current, [key, value]) => {
+        if (!hasMeaningfulValue(value)) {
+            return current;
         }
-        return merged;
+        if (key === 'id') {
+            return current;
+        }
+        if (key === 'document_checklist') {
+            return { ...current, document_checklist: mergeUniqueList(current.document_checklist, value) };
+        }
+        if (CONTEXTUAL_RECOMMENDATION_FIELDS.has(key)) {
+            return { ...current, [key]: value };
+        }
+        if (!hasMeaningfulValue(current[key])) {
+            return { ...current, [key]: value };
+        }
+        return current;
     }, { ...catalogProduct });
+
+    if (originalId !== undefined && String(originalId) !== String(catalogProduct.id)) {
+        return { ...merged, recommendation_id: originalId };
+    }
+    return merged;
 }
 
-export function tradeFinanceProductPath(product) {
+export function tradeFinanceProductPath(product, managedTradeId) {
     const mergedProduct = mergeTradeFinanceProduct(product);
     const routeKey = mergedProduct?.id ?? mergedProduct?.name ?? '';
-    return `/product/${encodeURIComponent(routeKey)}`;
+    const query = managedTradeId ? `?tradeId=${encodeURIComponent(managedTradeId)}` : '';
+    return `/product/${encodeURIComponent(routeKey)}${query}`;
 }

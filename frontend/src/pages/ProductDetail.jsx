@@ -16,9 +16,12 @@ export default function ProductDetail() {
     const navigate = useNavigate();
     const { id } = useParams();
     const product = mergeTradeFinanceProduct(location.state ?? { id });
-    const managedTradeId = location.state?.managedTradeId;
+    const queryTradeId = new URLSearchParams(location.search).get('tradeId');
+    const managedTradeId = location.state?.managedTradeId ?? queryTradeId;
     const productKey = String(product?.id ?? product?.name ?? id);
     const [savedDocuments, setSavedDocuments] = useState([]);
+    const [localCheckedDocuments, setLocalCheckedDocuments] = useState(() => new Set());
+    const [checklistError, setChecklistError] = useState('');
     const auth = getStoredAuth();
     const canSaveChecklist = Boolean(auth && managedTradeId && product?.name);
 
@@ -32,8 +35,13 @@ export default function ProductDetail() {
     }, [canSaveChecklist, managedTradeId, productKey]);
 
     const checkedDocumentNames = useMemo(
-        () => new Set(savedDocuments.filter((item) => item.checked).map((item) => item.documentName)),
-        [savedDocuments]
+        () => {
+            if (!canSaveChecklist) {
+                return localCheckedDocuments;
+            }
+            return new Set(savedDocuments.filter((item) => item.checked).map((item) => item.documentName));
+        },
+        [canSaveChecklist, localCheckedDocuments, savedDocuments]
     );
 
     const checkedCount = checkedDocumentNames.size;
@@ -41,21 +49,35 @@ export default function ProductDetail() {
 
     const toggleDocument = async (documentName) => {
         if (!canSaveChecklist) {
+            setLocalCheckedDocuments((current) => {
+                const next = new Set(current);
+                if (next.has(documentName)) {
+                    next.delete(documentName);
+                } else {
+                    next.add(documentName);
+                }
+                return next;
+            });
             return;
         }
-        const updated = await updateTradeDocumentChecklist(managedTradeId, {
-            productKey,
-            productName: product.name,
-            documentName,
-            checked: !checkedDocumentNames.has(documentName),
-        });
-        setSavedDocuments((current) => {
-            const exists = current.some((item) => item.documentName === updated.documentName);
-            if (exists) {
-                return current.map((item) => (item.documentName === updated.documentName ? updated : item));
-            }
-            return [...current, updated];
-        });
+        setChecklistError('');
+        try {
+            const updated = await updateTradeDocumentChecklist(managedTradeId, {
+                productKey,
+                productName: product.name,
+                documentName,
+                checked: !checkedDocumentNames.has(documentName),
+            });
+            setSavedDocuments((current) => {
+                const exists = current.some((item) => item.documentName === updated.documentName);
+                if (exists) {
+                    return current.map((item) => (item.documentName === updated.documentName ? updated : item));
+                }
+                return [...current, updated];
+            });
+        } catch {
+            setChecklistError('서류 체크 상태를 저장하지 못했습니다. 로그인 상태와 거래 연결 여부를 확인하세요.');
+        }
     };
 
     if (!product?.name) {
@@ -134,14 +156,20 @@ export default function ProductDetail() {
                             준비 완료 {checkedCount}/{documentCount}
                         </ProgressText>
                     )}
+                    {!canSaveChecklist && (
+                        <ProgressText>
+                            이 화면의 체크는 임시 표시입니다. 내 거래 분석 화면에서 상품을 열면 거래별 서류 준비 상태로 저장됩니다.
+                        </ProgressText>
+                    )}
+                    {checklistError && <ErrorText>{checklistError}</ErrorText>}
                     <DocumentGrid>
                         {(product.document_checklist ?? []).map((item) => (
                             <DocumentItem
-                                as={canSaveChecklist ? 'button' : 'div'}
-                                type={canSaveChecklist ? 'button' : undefined}
+                                as="button"
+                                type="button"
                                 key={item}
                                 $checked={checkedDocumentNames.has(item)}
-                                onClick={canSaveChecklist ? () => toggleDocument(item) : undefined}
+                                onClick={() => toggleDocument(item)}
                             >
                                 <CheckBox $checked={checkedDocumentNames.has(item)}>{checkedDocumentNames.has(item) ? '✓' : ''}</CheckBox>
                                 <span>{item}</span>
@@ -302,6 +330,7 @@ const DocumentGrid = styled.div`
 `;
 
 const DocumentItem = styled.div`
+    appearance: none;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -310,13 +339,14 @@ const DocumentItem = styled.div`
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 10px 12px;
+    font-family: inherit;
     font-size: 13px;
     color: var(--text-h);
     background: ${(props) => (props.$checked ? 'var(--success-bg)' : 'var(--bg)')};
-    cursor: ${(props) => (props.as === 'button' ? 'pointer' : 'default')};
+    cursor: pointer;
 
     &:hover {
-        border-color: ${(props) => (props.as === 'button' ? 'var(--accent)' : 'var(--border)')};
+        border-color: var(--accent);
     }
 `;
 
@@ -339,6 +369,12 @@ const ProgressText = styled.p`
     margin: -4px 0 10px;
     font-size: 12px;
     color: var(--text);
+`;
+
+const ErrorText = styled.p`
+    margin: -4px 0 10px;
+    font-size: 12px;
+    color: var(--danger-text);
 `;
 
 const NextStep = styled.p`
