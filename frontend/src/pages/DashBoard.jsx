@@ -194,6 +194,7 @@ export default function Dashboard() {
     const managedTradeId = inputData?.managedTradeId ?? inputData?.tradeId;
     const displayProducts = (matched_products ?? []).map(mergeTradeFinanceProduct);
     const hedgeScenarios = data.hedge_scenarios ?? [];
+    const reportVerified = Boolean(data.raw?.llmToolCalls?.includes('verify_report_facts'));
     const historyChartData = tradeHistory.map((item) => ({
         date: item.snapshotDate?.slice(5) ?? item.snapshotDate,
         amount: Math.round((item.expectedKrwAmount ?? 0) / 10000),
@@ -440,7 +441,10 @@ export default function Dashboard() {
             ))}
 
             <ReportBox>
-                <CardLabel>AI 보강 설명</CardLabel>
+                <ReportHeader>
+                    <CardLabel>AI 보강 설명</CardLabel>
+                    {reportVerified && <VerifiedBadge>계산값 검증 완료</VerifiedBadge>}
+                </ReportHeader>
                 <ReportContent text={summary_report} />
             </ReportBox>
         </Wrapper>
@@ -582,6 +586,32 @@ const CardLabel = styled.p`
     font-size: 13px;
     color: var(--text);
     margin-bottom: 10px;
+`;
+
+const ReportHeader = styled.div`
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+
+    ${CardLabel} {
+        margin-bottom: 0;
+    }
+`;
+
+const VerifiedBadge = styled.span`
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 26px;
+    border-radius: 999px;
+    padding: 0 10px;
+    background: var(--success-bg);
+    color: var(--success-text);
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
 `;
 
 const CardSub = styled.p`

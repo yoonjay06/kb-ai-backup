@@ -18,6 +18,14 @@ function checklistKey(productKey, documentName) {
     return `${productKey}::${documentName}`;
 }
 
+const FILTER_OPTIONS = [
+    { key: 'all', label: '전체' },
+    { key: 'export', label: '수출' },
+    { key: 'import', label: '수입' },
+    { key: 'both', label: '공통' },
+    { key: 'incomplete', label: '미완료' },
+];
+
 export default function ProfileChecklist() {
     const navigate = useNavigate();
     const location = useLocation();
@@ -25,6 +33,7 @@ export default function ProfileChecklist() {
     const [savedItems, setSavedItems] = useState([]);
     const [status, setStatus] = useState('loading');
     const [errorMessage, setErrorMessage] = useState('');
+    const [activeFilter, setActiveFilter] = useState('all');
     const selectedProduct = new URLSearchParams(location.search).get('product');
 
     useEffect(() => {
@@ -100,6 +109,18 @@ export default function ProfileChecklist() {
             checkedMap.get(checklistKey(product.id, documentName))?.checked
         )).length
     ), 0);
+    const incompleteProductsCount = tradeFinanceProducts.filter((product) => (
+        product.document_checklist.some((documentName) => !checkedMap.get(checklistKey(product.id, documentName))?.checked)
+    )).length;
+    const filteredProducts = tradeFinanceProducts.filter((product) => {
+        if (activeFilter === 'all') return true;
+        if (activeFilter === 'incomplete') {
+            return product.document_checklist.some((documentName) => (
+                !checkedMap.get(checklistKey(product.id, documentName))?.checked
+            ));
+        }
+        return product.trade_type === activeFilter;
+    });
 
     return (
         <Wrapper>
@@ -111,11 +132,39 @@ export default function ProfileChecklist() {
                 <ProgressBadge>{checkedCount}/{totalDocuments}</ProgressBadge>
             </HeaderRow>
 
+            <SummaryGrid>
+                <SummaryItem>
+                    <span>전체 준비율</span>
+                    <strong>{totalDocuments > 0 ? Math.round((checkedCount / totalDocuments) * 100) : 0}%</strong>
+                </SummaryItem>
+                <SummaryItem>
+                    <span>준비 완료 서류</span>
+                    <strong>{checkedCount}개</strong>
+                </SummaryItem>
+                <SummaryItem>
+                    <span>미완료 상품</span>
+                    <strong>{incompleteProductsCount}개</strong>
+                </SummaryItem>
+            </SummaryGrid>
+
+            <FilterRow>
+                {FILTER_OPTIONS.map((option) => (
+                    <FilterButton
+                        key={option.key}
+                        type="button"
+                        $active={activeFilter === option.key}
+                        onClick={() => setActiveFilter(option.key)}
+                    >
+                        {option.label}
+                    </FilterButton>
+                ))}
+            </FilterRow>
+
             {status === 'loading' && <MutedText>서류 체크리스트를 불러오는 중입니다.</MutedText>}
             {status === 'error' && <ErrorBox>{errorMessage}</ErrorBox>}
 
             <ProductList>
-                {tradeFinanceProducts.map((product) => {
+                {filteredProducts.map((product) => {
                     const productCheckedCount = product.document_checklist.filter((documentName) => (
                         checkedMap.get(checklistKey(product.id, documentName))?.checked
                     )).length;
@@ -210,6 +259,63 @@ const ErrorBox = styled.div`
     padding: 0.9rem;
     color: var(--danger-text);
     font-size: 13px;
+`;
+
+const SummaryGrid = styled.div`
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 0.8rem;
+
+    @media (max-width: 640px) {
+        grid-template-columns: 1fr;
+    }
+`;
+
+const SummaryItem = styled.div`
+    border: 1px solid var(--border);
+    border-radius: var(--radius-button);
+    background: var(--bg-surface);
+    padding: 10px 12px;
+
+    span {
+        display: block;
+        color: var(--text);
+        font-size: 12px;
+        line-height: 1.35;
+    }
+
+    strong {
+        display: block;
+        margin-top: 4px;
+        color: var(--text-h);
+        font-size: 16px;
+        line-height: 1.25;
+    }
+`;
+
+const FilterRow = styled.div`
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 1rem;
+`;
+
+const FilterButton = styled.button`
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+    border: 1px solid ${(props) => (props.$active ? 'var(--accent)' : 'var(--border)')};
+    border-radius: 999px;
+    background: ${(props) => (props.$active ? 'var(--accent-soft)' : 'var(--bg)')};
+    color: ${(props) => (props.$active ? 'var(--accent)' : 'var(--text)')};
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 0 11px;
+    cursor: pointer;
 `;
 
 const ProductList = styled.div`

@@ -1,8 +1,9 @@
 // src/pages/ProductDetail.jsx
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { mergeTradeFinanceProduct } from '../data/tradeFinanceProducts';
+import { fetchProfileDocumentChecklist, getStoredAuth } from '../services/api';
 
 const tradeTypeLabel = {
     export: '수출',
@@ -18,6 +19,36 @@ export default function ProductDetail() {
     const productKey = product?.id ?? id;
     const documentCount = product?.document_checklist?.length ?? 0;
     const checklistPath = useMemo(() => `/profile/checklist?product=${encodeURIComponent(productKey ?? '')}`, [productKey]);
+    const [profileChecklist, setProfileChecklist] = useState([]);
+    const [checklistStatus, setChecklistStatus] = useState('guest');
+
+    useEffect(() => {
+        const auth = getStoredAuth();
+        if (!auth || !productKey) {
+            setProfileChecklist([]);
+            setChecklistStatus('guest');
+            return;
+        }
+
+        setChecklistStatus('loading');
+        fetchProfileDocumentChecklist()
+            .then((items) => {
+                setProfileChecklist(items);
+                setChecklistStatus('success');
+            })
+            .catch(() => {
+                setProfileChecklist([]);
+                setChecklistStatus('error');
+            });
+    }, [productKey]);
+
+    const preparedDocuments = useMemo(() => new Set(
+        profileChecklist
+            .filter((item) => item.productKey === productKey && item.checked)
+            .map((item) => item.documentName)
+    ), [profileChecklist, productKey]);
+    const preparedDocumentCount = (product?.document_checklist ?? []).filter((item) => preparedDocuments.has(item)).length;
+    const missingDocumentCount = Math.max(documentCount - preparedDocumentCount, 0);
 
     if (!product?.name) {
         return (
@@ -91,7 +122,11 @@ export default function ProductDetail() {
                 <WideSection>
                     <SectionTitle>필요 서류 체크리스트</SectionTitle>
                     <ChecklistHeader>
-                        <ProgressText>필요 서류 {documentCount}개</ProgressText>
+                        <ProgressText>
+                            {checklistStatus === 'success'
+                                ? `프로필 기준 준비 완료 ${preparedDocumentCount}/${documentCount}`
+                                : `필요 서류 ${documentCount}개`}
+                        </ProgressText>
                         <ManageButton type="button" onClick={() => navigate(checklistPath)}>
                             프로필에서 체크하기
                         </ManageButton>
@@ -100,12 +135,18 @@ export default function ProductDetail() {
                         {(product.document_checklist ?? []).map((item) => (
                             <DocumentItem
                                 key={item}
+                                $checked={preparedDocuments.has(item)}
                             >
-                                <DocumentDot />
+                                <ReadOnlyCheckBox $checked={preparedDocuments.has(item)}>
+                                    {preparedDocuments.has(item) ? '✓' : ''}
+                                </ReadOnlyCheckBox>
                                 <span>{item}</span>
                             </DocumentItem>
                         ))}
                     </DocumentGrid>
+                    {checklistStatus === 'success' && missingDocumentCount > 0 && (
+                        <MissingHint>아직 준비되지 않은 서류 {missingDocumentCount}개가 있습니다.</MissingHint>
+                    )}
                     {product.next_step && <NextStep>{product.next_step}</NextStep>}
                 </WideSection>
 
@@ -271,16 +312,22 @@ const DocumentItem = styled.div`
     font-family: inherit;
     font-size: 13px;
     color: var(--text-h);
-    background: var(--bg);
+    background: ${(props) => (props.$checked ? 'var(--success-bg)' : 'var(--bg)')};
 `;
 
-const DocumentDot = styled.span`
+const ReadOnlyCheckBox = styled.span`
     display: inline-flex;
-    width: 6px;
-    height: 6px;
-    flex: 0 0 6px;
-    border-radius: 999px;
-    background: var(--accent);
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    border: 1px solid ${(props) => (props.$checked ? 'var(--success-text)' : 'var(--border)')};
+    border-radius: 4px;
+    color: var(--success-text);
+    background: var(--bg-surface);
+    font-size: 11px;
+    font-weight: 800;
 `;
 
 const ChecklistHeader = styled.div`
@@ -294,6 +341,13 @@ const ChecklistHeader = styled.div`
 const ProgressText = styled.p`
     font-size: 12px;
     color: var(--text);
+`;
+
+const MissingHint = styled.p`
+    margin-top: 8px;
+    color: var(--warning-text);
+    font-size: 12px;
+    font-weight: 700;
 `;
 
 const ManageButton = styled.button`
