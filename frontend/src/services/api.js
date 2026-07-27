@@ -307,6 +307,26 @@ export async function updateTradeDocumentChecklist(tradeId, payload) {
     return response.json();
 }
 
+export async function fetchProfileDocumentChecklist() {
+    const response = await fetch(`${API_BASE_URL}/api/profile/document-checklist`, { headers: authHeaders() });
+    if (!response.ok) {
+        throw await parseError(response, '프로필 서류 체크리스트 조회에 실패했습니다.');
+    }
+    return response.json();
+}
+
+export async function updateProfileDocumentChecklist(payload) {
+    const response = await fetch(`${API_BASE_URL}/api/profile/document-checklist`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+        throw await parseError(response, '프로필 서류 체크 상태 저장에 실패했습니다.');
+    }
+    return response.json();
+}
+
 export async function refreshManagedTradeStatuses() {
     const response = await fetch(`${API_BASE_URL}/api/trades/refresh-statuses`, { method: 'POST' });
     if (!response.ok) {

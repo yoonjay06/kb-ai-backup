@@ -416,7 +416,7 @@ export default function Dashboard() {
             {displayProducts.map((product) => (
                 <ProductCard
                     key={product.name}
-                    onClick={() => navigate(tradeFinanceProductPath(product, managedTradeId), { state: { ...product, managedTradeId } })}
+                    onClick={() => navigate(tradeFinanceProductPath(product), { state: product })}
                 >
                     <ProductTop>
                         <ProductName>{product.name}</ProductName>

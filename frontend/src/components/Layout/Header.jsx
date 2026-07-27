@@ -49,6 +49,9 @@ export default function Header() {
                                     <DropdownLink to="/alerts" onClick={() => setMenuOpen(false)}>
                                         알림함
                                     </DropdownLink>
+                                    <DropdownLink to="/profile/checklist" onClick={() => setMenuOpen(false)}>
+                                        서류 체크리스트
+                                    </DropdownLink>
                                     <DropdownButton type="button" onClick={handleLogout}>
                                         로그아웃
                                     </DropdownButton>

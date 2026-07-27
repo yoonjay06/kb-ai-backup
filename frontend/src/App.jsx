@@ -9,6 +9,7 @@ import ProductsOverview from './pages/ProductsOverview';
 import TradeMonitor from './pages/TradeMonitor';
 import AuthPage from './pages/AuthPage';
 import AlertInbox from './pages/AlertInbox';
+import ProfileChecklist from './pages/ProfileChecklist';
 
 function App() {
     return (
@@ -20,6 +21,7 @@ function App() {
                     <Route path="/dashboard" element={<Dashboard />} />
                     <Route path="/trades" element={<TradeMonitor />} />
                     <Route path="/alerts" element={<AlertInbox />} />
+                    <Route path="/profile/checklist" element={<ProfileChecklist />} />
                     <Route path="/products" element={<ProductsOverview />} />
                     <Route path="/product/:id" element={<ProductDetail />} />
                     <Route path="/login" element={<AuthPage mode="login" />} />
