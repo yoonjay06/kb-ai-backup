@@ -7,8 +7,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
 import reactor.core.publisher.Mono;
 
+import java.net.URI;
+import java.nio.channels.ClosedChannelException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -78,6 +81,44 @@ class LlmClientTest {
                             .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                             .body(body)
                             .build());
+                });
+        LlmClient client = new LlmClient(
+                builder,
+                mock(HedgeScenarioTool.class),
+                "test-api-key",
+                "gemini-test",
+                ""
+        );
+
+        LlmClient.LlmGenerationResult result = client.generateReport(
+                "generator prompt",
+                "fallback report",
+                "확정 사실"
+        );
+
+        assertThat(calls).hasValue(2);
+        assertThat(result.fallback()).isFalse();
+        assertThat(result.text()).isEqualTo("draft report");
+        assertThat(result.toolCalls()).isEmpty();
+    }
+
+    @Test
+    void keepsDraftReportWhenVerifierFails() {
+        AtomicInteger calls = new AtomicInteger();
+        WebClient.Builder builder = WebClient.builder()
+                .exchangeFunction(request -> {
+                    if (calls.incrementAndGet() == 1) {
+                        return Mono.just(ClientResponse.create(HttpStatus.OK)
+                                .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                                .body(geminiTextResponse("draft report"))
+                                .build());
+                    }
+                    return Mono.error(new WebClientRequestException(
+                            new ClosedChannelException(),
+                            request.method(),
+                            URI.create("https://generativelanguage.googleapis.com/test"),
+                            request.headers()
+                    ));
                 });
         LlmClient client = new LlmClient(
                 builder,
