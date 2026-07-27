@@ -13,6 +13,7 @@ const INITIAL_FORM = {
     target_rate: '',
     warning_rate: '',
     loss_limit_krw: '',
+    alert_enabled: true,
     has_contract: true,
     has_letter_of_credit: false,
     settlement_date_confirmed: true,
@@ -292,6 +293,14 @@ export default function InputForm() {
                     <FieldHint>환율 변동으로 감내 가능한 최대 원화 손실액입니다.</FieldHint>
                 </Field>
 
+                <AlertBox>
+                    <CheckboxLabel>
+                        <input type="checkbox" name="alert_enabled" checked={formData.alert_enabled} onChange={handleChange} />
+                        인앱 알림 사용
+                    </CheckboxLabel>
+                    <FieldHint>주의환율 진입 또는 손실한도 초과 시 프로필 알림함에 알림을 저장합니다.</FieldHint>
+                </AlertBox>
+
                 <ChecklistBox>
                     <ChecklistTitle>상품 신청 조건</ChecklistTitle>
                     <CheckboxLabel>
@@ -434,6 +443,10 @@ const ChecklistBox = styled.div`
     padding: 1rem;
     margin-bottom: 1rem;
     background: var(--bg-surface);
+`;
+
+const AlertBox = styled(ChecklistBox)`
+    padding: 0.85rem 1rem;
 `;
 
 const ChecklistTitle = styled.p`
