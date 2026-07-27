@@ -160,7 +160,8 @@ export default function Dashboard() {
     const tradeAmount = inputData?.trade_amount ?? inputData?.tradeAmount ?? 0;
     const trendData = rate_trend?.length ? rate_trend : [{ date: '현재', rate: volatility_analysis.current_rate }];
     const displayedActions = managedStatus?.todayActions?.length ? managedStatus.todayActions : action_items;
-    const displayedExposure = managedStatus?.estimatedLossKrw ?? risk_exposure.amount_krw;
+    const targetLossKrw = managedStatus?.estimatedLossKrw ?? 0;
+    const varExposureKrw = risk_exposure.amount_krw;
     const displayedCurrentRate = managedStatus?.currentRate ?? volatility_analysis.current_rate;
     const displayedHedgeBadge = getHedgeBadgeText(managedStatus, recommended_hedge_ratio_pct);
     const displayProducts = (matched_products ?? []).map(mergeTradeFinanceProduct);
@@ -198,7 +199,7 @@ export default function Dashboard() {
                 </DecisionTop>
                 <DecisionText>
                     {managedStatus?.message ??
-                        ('현재 ' + displayCurrency + '/KRW 환율은 ' + Number(displayedCurrentRate).toLocaleString() + '원이고 예상 노출액은 약 ' + formatKrw(displayedExposure) + '입니다.')}
+                        ('현재 ' + displayCurrency + '/KRW 환율은 ' + Number(displayedCurrentRate).toLocaleString() + '원이고 VaR 기준 리스크 노출액은 약 ' + formatKrw(varExposureKrw) + '입니다.')}
                 </DecisionText>
             </DecisionPanel>
 
@@ -283,11 +284,20 @@ export default function Dashboard() {
                     <VolatilityValue>{volatility_analysis.annualized_volatility_pct}%</VolatilityValue>
                     <CardSub>최근 {displayCurrency}/KRW 환율 기준 연환산 표준편차입니다.</CardSub>
                 </Card>
-                <Card>
-                    <CardLabel>예상 리스크 노출액</CardLabel>
-                    <ExposureValue>{formatKrw(displayedExposure)}</ExposureValue>
-                    <CardSub>{risk_exposure.description}</CardSub>
-                </Card>
+                {managedStatus && (
+                    <Card>
+                        <CardLabel>목표 대비 예상 손실</CardLabel>
+                        <ExposureValue>{formatKrw(targetLossKrw)}</ExposureValue>
+                        <CardSub>등록한 목표환율과 현재 환율을 비교한 거래 관리 기준 손실 금액입니다.</CardSub>
+                    </Card>
+                )}
+                {!managedStatus && !risk_metrics && (
+                    <Card>
+                        <CardLabel>예상 리스크 노출액</CardLabel>
+                        <ExposureValue>{formatKrw(varExposureKrw)}</ExposureValue>
+                        <CardSub>{risk_exposure.description}</CardSub>
+                    </Card>
+                )}
             </CardGrid>
 
             {risk_metrics && (
