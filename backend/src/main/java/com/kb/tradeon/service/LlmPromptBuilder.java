@@ -55,4 +55,124 @@ public class LlmPromptBuilder {
                 products.stream().map(TradeFinanceProduct::getName).toList()
         );
     }
+
+    public String buildRiskAnalysisPrompt(
+            String tradeType,
+            long tradeAmount,
+            String currency,
+            double latestRate,
+            double annualizedVolatilityPct,
+            VolatilityService.RiskGrade riskGrade,
+            com.kb.tradeon.dto.RiskMetricResponse riskMetrics,
+            double spikeProbabilityPct,
+            double expectedRangeMin,
+            double expectedRangeMax
+    ) {
+        return """
+                You are RiskAnalysisAgent, an FX risk analyst.
+                Use only the provided deterministic numbers. Do not invent or alter figures.
+                Return a concise JSON object with fields: summary, keyRisk, trendComment.
+
+                Input:
+                - tradeType: %s
+                - tradeAmount: %,d %s
+                - latestRate: %.2f KRW/%s
+                - annualizedVolatilityPct: %.2f
+                - riskGrade: %s
+                - expectedRange: %.2f ~ %.2f
+                - varKrw: %,d
+                - cvarKrw: %,d
+                - horizonVarPct: %.2f
+                - horizonCvarPct: %.2f
+                - spikeProbabilityPct: %.2f
+                """.formatted(
+                tradeType,
+                tradeAmount,
+                currency,
+                latestRate,
+                currency,
+                annualizedVolatilityPct,
+                riskGrade.getLabel(),
+                expectedRangeMin,
+                expectedRangeMax,
+                riskMetrics.varKrw(),
+                riskMetrics.cvarKrw(),
+                riskMetrics.horizonVarPct(),
+                riskMetrics.horizonCvarPct(),
+                spikeProbabilityPct
+        );
+    }
+
+    public String buildProductMatchPrompt(
+            String tradeType,
+            long tradeAmount,
+            String currency,
+            VolatilityService.RiskGrade riskGrade,
+            com.kb.tradeon.dto.RiskMetricResponse riskMetrics,
+            double spikeProbabilityPct,
+            List<com.kb.tradeon.dto.ProductRecommendationResponse> products
+    ) {
+        return """
+                You are ProductMatchAgent, a trade finance product reviewer.
+                Review candidate products and document readiness, then decide the hedge ratio by calling decide_hedge_strategy.
+                The function result must include hedge_ratio_pct, confidence, and reasoning.
+                If you also return text, summarize product applicability in 3 lines.
+
+                Input:
+                - tradeType: %s
+                - tradeAmount: %,d %s
+                - riskGrade: %s
+                - varKrw: %,d
+                - cvarKrw: %,d
+                - spikeProbabilityPct: %.2f
+                - candidateProducts: %s
+                """.formatted(
+                tradeType,
+                tradeAmount,
+                currency,
+                riskGrade.getLabel(),
+                riskMetrics.varKrw(),
+                riskMetrics.cvarKrw(),
+                spikeProbabilityPct,
+                products.stream()
+                        .map(product -> product.name() + "(" + product.applicationLikelihood() + ", score=" + product.readinessScore() + ")")
+                        .toList()
+        );
+    }
+
+    public String buildSynthesisPrompt(
+            String verificationFacts,
+            String riskAgentResult,
+            String productAgentResult,
+            int hedgeRatioPct,
+            String hedgeDecisionReasoning
+    ) {
+        return """
+                You are SynthesisAgent, a KB trade finance consultation assistant.
+                Write the final user-facing report in Korean using this exact order:
+                1. 핵심 요약
+                2. 환율 리스크 판단
+                3. 추천 헤지 전략
+                4. 추천 상품
+                5. 유의사항
+
+                Rules:
+                - Use only the fixed facts below.
+                - Do not change numbers.
+                - Keep body text concise and practical.
+
+                [Fixed Facts]
+                %s
+
+                [RiskAnalysisAgent]
+                %s
+
+                [ProductMatchAgent]
+                %s
+
+                [Hedge Decision]
+                - hedgeRatioPct: %d
+                - reasoning: %s
+                """.formatted(verificationFacts, riskAgentResult, productAgentResult, hedgeRatioPct, hedgeDecisionReasoning);
+    }
 }

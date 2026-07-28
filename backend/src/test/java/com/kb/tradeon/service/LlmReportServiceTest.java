@@ -39,7 +39,8 @@ class LlmReportServiceTest {
                 strategyMatcher,
                 new LlmPromptBuilder(),
                 llmClient,
-                consultHistoryRepository
+                consultHistoryRepository,
+                new VolatilitySpikePredictor()
         );
         List<Double> rates = IntStream.range(0, 60)
                 .mapToDouble(i -> 1470.0 + Math.sin(i / 4.0) * 12.0 + (i % 7) * 0.7)
@@ -75,6 +76,10 @@ class LlmReportServiceTest {
         assertThat(response.riskMetrics().cvarKrw()).isGreaterThanOrEqualTo(response.riskMetrics().varKrw());
         assertThat(response.estimatedExposureKrw()).isEqualTo(response.riskMetrics().varKrw());
         assertThat(response.riskResponsePlan()).isNotEmpty();
+        assertThat(response.spikeProbabilityPct()).isBetween(0.0, 100.0);
+        assertThat(response.hedgeDecisionReasoning()).isNotBlank();
+        assertThat(response.agentBreakdown()).extracting("agentName")
+                .containsExactly("RiskAnalysisAgent", "ProductMatchAgent", "SynthesisAgent");
     }
 
     @Test
@@ -95,7 +100,8 @@ class LlmReportServiceTest {
                 strategyMatcher,
                 new LlmPromptBuilder(),
                 llmClient,
-                consultHistoryRepository
+                consultHistoryRepository,
+                new VolatilitySpikePredictor()
         );
         List<Double> rates = IntStream.range(0, 60)
                 .mapToDouble(i -> 9.7 + Math.sin(i / 4.0) * 0.08 + (i % 7) * 0.01)
@@ -141,7 +147,8 @@ class LlmReportServiceTest {
                 strategyMatcher,
                 new LlmPromptBuilder(),
                 llmClient,
-                consultHistoryRepository
+                consultHistoryRepository,
+                new VolatilitySpikePredictor()
         );
         List<Double> rates = IntStream.range(0, 60)
                 .mapToDouble(i -> 1480.0 + Math.sin(i / 5.0) * 2.0)

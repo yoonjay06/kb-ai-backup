@@ -1,5 +1,6 @@
 package com.kb.tradeon.controller;
 
+import com.kb.tradeon.dto.AgentBreakdownResponse;
 import com.kb.tradeon.dto.ProductRecommendationResponse;
 import com.kb.tradeon.dto.HedgeScenarioResponse;
 import com.kb.tradeon.dto.RiskMetricResponse;
@@ -69,6 +70,9 @@ class TradeRiskConsultControllerTest {
                         false,
                         List.of(new HedgeScenarioResponse("30% forward", 30, -2600000L, 3100000L, null)),
                         List.of(new RiskResponsePlanStepResponse("D-14", "high", "선물환 견적 확인", "95% VaR 기준")),
+                        18.4,
+                        "AI hedge decision reasoning",
+                        List.of(new AgentBreakdownResponse("RiskAnalysisAgent", false, "risk summary")),
                         List.of("simulate_hedge_scenarios"),
                         "상담 리포트"
                 ));
@@ -106,6 +110,9 @@ class TradeRiskConsultControllerTest {
                 .andExpect(jsonPath("$.hedgeScenarios[0].label").value("30% forward"))
                 .andExpect(jsonPath("$.hedgeScenarios[0].hedgeRatioPct").value(30))
                 .andExpect(jsonPath("$.riskResponsePlan[0].phase").value("D-14"))
+                .andExpect(jsonPath("$.spikeProbabilityPct").value(18.4))
+                .andExpect(jsonPath("$.hedgeDecisionReasoning").value("AI hedge decision reasoning"))
+                .andExpect(jsonPath("$.agentBreakdown[0].agentName").value("RiskAnalysisAgent"))
                 .andExpect(jsonPath("$.llmToolCalls[0]").value("simulate_hedge_scenarios"))
                 .andExpect(jsonPath("$.report").value("상담 리포트"));
 
