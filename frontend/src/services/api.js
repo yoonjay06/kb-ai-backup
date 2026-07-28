@@ -68,6 +68,7 @@ export async function fetchTradeRiskConsult(formData) {
         tradeAmount: Number(formData.tradeAmount ?? formData.trade_amount),
         currency: formData.currency ?? 'USD',
         settlementDate: formData.settlementDate ?? formData.settlement_date,
+        lossLimitKrw: toOptionalNumber(formData.lossLimitKrw ?? formData.loss_limit_krw),
         hasContract: Boolean(formData.hasContract ?? formData.has_contract),
         hasLetterOfCredit: Boolean(formData.hasLetterOfCredit ?? formData.has_letter_of_credit),
         settlementDateConfirmed: Boolean(formData.settlementDateConfirmed ?? formData.settlement_date_confirmed),

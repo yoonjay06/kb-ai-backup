@@ -64,7 +64,7 @@ public class LlmReportService {
                 request.buyerCreditStable(),
                 request.collateralAvailable()
         );
-        return generateReport(request.tradeType(), request.tradeAmount(), normalizeCurrency(request.currency()), criteria);
+        return generateReport(request.tradeType(), request.tradeAmount(), normalizeCurrency(request.currency()), criteria, request.lossLimitKrw());
     }
 
     public TradeRiskConsultResponse generateReport(String tradeType, long tradeAmount, ProductEligibilityCriteria criteria) {
@@ -72,6 +72,16 @@ public class LlmReportService {
     }
 
     public TradeRiskConsultResponse generateReport(String tradeType, long tradeAmount, String currency, ProductEligibilityCriteria criteria) {
+        return generateReport(tradeType, tradeAmount, currency, criteria, null);
+    }
+
+    private TradeRiskConsultResponse generateReport(
+            String tradeType,
+            long tradeAmount,
+            String currency,
+            ProductEligibilityCriteria criteria,
+            Long lossLimitKrw
+    ) {
         String normalizedCurrency = normalizeCurrency(currency);
         log.info("trade risk consult started. tradeType={}, currency={}, tradeAmount={}", tradeType, normalizedCurrency, tradeAmount);
 
@@ -105,7 +115,7 @@ public class LlmReportService {
                 varCvar.cvarKrw()
         );
         long estimatedExposureKrw = varCvar.varKrw();
-        int hedgeRatioPct = recommendedHedgeRatio(riskGrade, tradeAmount);
+        int hedgeRatioPct = recommendedHedgeRatio(riskGrade, tradeAmount, riskMetrics, lossLimitKrw);
         List<String> actionItems = buildActionItems(tradeType, riskGrade, hedgeRatioPct);
         List<RiskResponsePlanStepResponse> riskResponsePlan = buildRiskResponsePlan(
                 tradeType,
@@ -214,7 +224,26 @@ public class LlmReportService {
         );
     }
 
-    private int recommendedHedgeRatio(VolatilityService.RiskGrade riskGrade, long tradeAmount) {
+    private int recommendedHedgeRatio(
+            VolatilityService.RiskGrade riskGrade,
+            long tradeAmount,
+            RiskMetricResponse riskMetrics,
+            Long lossLimitKrw
+    ) {
+        if (lossLimitKrw != null && lossLimitKrw > 0 && riskMetrics.varKrw() > 0) {
+            double limitUsagePct = riskMetrics.varKrw() * 100.0 / lossLimitKrw;
+            if (limitUsagePct >= 100.0) {
+                double requiredRatio = 100.0 - (lossLimitKrw * 100.0 / riskMetrics.varKrw());
+                return roundUpToStep(Math.min(90.0, requiredRatio), 5);
+            }
+            if (limitUsagePct >= 70.0) {
+                return 30;
+            }
+            if (limitUsagePct >= 40.0) {
+                return 20;
+            }
+            return 0;
+        }
         if (riskGrade == VolatilityService.RiskGrade.HIGH) {
             return 80;
         }
@@ -225,6 +254,10 @@ public class LlmReportService {
             return 40;
         }
         return 20;
+    }
+
+    private int roundUpToStep(double value, int step) {
+        return (int) (Math.ceil(value / step) * step);
     }
 
     private List<String> buildActionItems(String tradeType, VolatilityService.RiskGrade riskGrade, int hedgeRatioPct) {

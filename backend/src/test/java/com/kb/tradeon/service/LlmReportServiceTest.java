@@ -5,6 +5,7 @@ import com.kb.tradeon.client.LlmClient;
 import com.kb.tradeon.domain.ConsultHistory;
 import com.kb.tradeon.domain.TradeFinanceProduct;
 import com.kb.tradeon.dto.ProductEligibilityCriteria;
+import com.kb.tradeon.dto.TradeRiskConsultRequest;
 import com.kb.tradeon.dto.TradeRiskConsultResponse;
 import com.kb.tradeon.repository.ConsultHistoryRepository;
 import org.junit.jupiter.api.Test;
@@ -120,5 +121,54 @@ class LlmReportServiceTest {
         assertThat(response.recentRates()).allMatch(rate -> rate < 20.0);
         assertThat(response.report()).contains("JPY/KRW");
         assertThat(response.riskMetrics().horizonDays()).isPositive();
+    }
+
+    @Test
+    void reducesHedgeRatioWhenVarIsWellBelowLossLimit() {
+        EcosClient ecosClient = mock(EcosClient.class);
+        StrategyMatcher strategyMatcher = mock(StrategyMatcher.class);
+        ConsultHistoryRepository consultHistoryRepository = mock(ConsultHistoryRepository.class);
+        LlmClient llmClient = new LlmClient(
+                WebClient.builder(),
+                mock(HedgeScenarioTool.class),
+                "",
+                "gemini-3-flash-preview",
+                "gemini-3.5-flash"
+        );
+        LlmReportService service = new LlmReportService(
+                ecosClient,
+                new VolatilityService(),
+                strategyMatcher,
+                new LlmPromptBuilder(),
+                llmClient,
+                consultHistoryRepository
+        );
+        List<Double> rates = IntStream.range(0, 60)
+                .mapToDouble(i -> 1480.0 + Math.sin(i / 5.0) * 2.0)
+                .boxed()
+                .toList();
+        when(ecosClient.fetchRecentDailyRates("USD", 60)).thenReturn(rates);
+        when(strategyMatcher.matchHedgeStrategy(any(), any(Long.class))).thenReturn(List.of());
+        when(strategyMatcher.matchProducts("export")).thenReturn(List.of());
+        when(consultHistoryRepository.save(any(ConsultHistory.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        TradeRiskConsultResponse response = service.generateReport(new TradeRiskConsultRequest(
+                "export",
+                100000L,
+                "USD",
+                null,
+                100_000_000L,
+                true,
+                false,
+                true,
+                true,
+                true,
+                false,
+                true,
+                false
+        ));
+
+        assertThat(response.recommendedHedgeRatioPct()).isEqualTo(0);
     }
 }

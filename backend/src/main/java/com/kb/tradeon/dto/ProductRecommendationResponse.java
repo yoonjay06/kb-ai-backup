@@ -137,31 +137,32 @@ public record ProductRecommendationResponse(
         }
 
         List<String> distinctMissing = missing.stream().distinct().toList();
+        int readinessScore = readinessScore(criteria);
         if (distinctMissing.isEmpty()) {
             reasons.add("현재 입력 조건 기준으로 우선 상담 대상입니다.");
             return new EligibilityDecision(
                     "신청 가능성 높음",
                     reasons,
                     List.of(),
-                    90,
+                    Math.max(90, readinessScore),
                     "필수 조건이 대부분 충족되어 상담/신청 준비 단계로 볼 수 있습니다."
             );
         }
-        if (distinctMissing.size() <= 2) {
+        if (readinessScore >= 60) {
             return new EligibilityDecision(
                     "조건 추가 필요",
                     reasons,
                     distinctMissing,
-                    65,
+                    readinessScore,
                     "보완 조건을 먼저 준비한 뒤 신청 가능성을 다시 확인하세요."
             );
         }
-        if (distinctMissing.size() >= 4) {
+        if (readinessScore < 35) {
             return new EligibilityDecision(
                     "현재 부적합",
                     reasons,
                     distinctMissing,
-                    30,
+                    readinessScore,
                     "필수 거래 증빙과 결제 조건을 먼저 확정한 뒤 상품 신청 가능성을 다시 확인하세요."
             );
         }
@@ -169,9 +170,38 @@ public record ProductRecommendationResponse(
                 "현재 정보 부족",
                 reasons,
                 distinctMissing,
-                35,
+                readinessScore,
                 "거래 증빙과 결제 조건을 먼저 확정해야 합니다."
         );
+    }
+
+    private static int readinessScore(ProductEligibilityCriteria criteria) {
+        int score = 0;
+        if (criteria.isContractReady()) {
+            score += 25;
+        }
+        if (criteria.isSettlementDateConfirmed()) {
+            score += 20;
+        }
+        if (criteria.isPaymentMethodConfirmed()) {
+            score += 15;
+        }
+        if (criteria.isSme()) {
+            score += 10;
+        }
+        if (criteria.isBuyerCreditStable()) {
+            score += 10;
+        }
+        if (criteria.isLetterOfCreditReady()) {
+            score += 10;
+        }
+        if (criteria.isRepeatTrade()) {
+            score += 5;
+        }
+        if (criteria.isCollateralAvailable()) {
+            score += 5;
+        }
+        return Math.min(100, score);
     }
 
     private static List<String> documentChecklist(TradeFinanceProduct product) {

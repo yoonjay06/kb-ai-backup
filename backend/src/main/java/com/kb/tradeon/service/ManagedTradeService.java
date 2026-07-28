@@ -28,7 +28,6 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -47,6 +46,7 @@ public class ManagedTradeService {
     private final TradeTodayActionRepository tradeTodayActionRepository;
     private final EcosClient ecosClient;
     private final AuthService authService;
+    private final RiskDecisionService riskDecisionService;
 
     public ManagedTradeService(
             ManagedTradeRepository managedTradeRepository,
@@ -55,7 +55,8 @@ public class ManagedTradeService {
             TradeDocumentChecklistRepository tradeDocumentChecklistRepository,
             TradeTodayActionRepository tradeTodayActionRepository,
             EcosClient ecosClient,
-            AuthService authService
+            AuthService authService,
+            RiskDecisionService riskDecisionService
     ) {
         this.managedTradeRepository = managedTradeRepository;
         this.managedTradeHistoryRepository = managedTradeHistoryRepository;
@@ -64,6 +65,7 @@ public class ManagedTradeService {
         this.tradeTodayActionRepository = tradeTodayActionRepository;
         this.ecosClient = ecosClient;
         this.authService = authService;
+        this.riskDecisionService = riskDecisionService;
     }
 
     public ManagedTradeResponse create(String authorizationHeader, ManagedTradeRequest request) {
@@ -143,9 +145,15 @@ public class ManagedTradeService {
     public ManagedTradeStatusResponse getStatus(String authorizationHeader, Long id) {
         AppUser user = authService.requireUser(authorizationHeader);
         ManagedTrade trade = findTradeForUser(id, user);
+        List<ManagedTrade> portfolio = managedTradeRepository.findByUserOrderByCreatedAtDesc(user);
 
         RateSnapshot rates = latestRateSnapshot(trade.getCurrency());
-        ManagedTradeStatusResponse status = buildStatus(trade, rates.currentRate(), rates.previousRate());
+        ManagedTradeStatusResponse status = buildStatus(
+                trade,
+                rates.currentRate(),
+                rates.previousRate(),
+                portfolioExposureFactor(trade, portfolio)
+        );
         persistMonitoringResult(trade, status);
         return status;
     }
@@ -153,12 +161,18 @@ public class ManagedTradeService {
     public List<ManagedTradeStatusResponse> findRecentStatuses(String authorizationHeader) {
         AppUser user = authService.requireUser(authorizationHeader);
         Map<String, RateSnapshot> rateSnapshots = new ConcurrentHashMap<>();
+        List<ManagedTrade> portfolio = managedTradeRepository.findByUserOrderByCreatedAtDesc(user);
         return managedTradeRepository.findTop20ByUserOrderByCreatedAtDesc(user)
                 .stream()
                 .sorted(Comparator.comparing(ManagedTrade::getSettlementDate))
                 .map(trade -> {
                     RateSnapshot rates = rateSnapshots.computeIfAbsent(trade.getCurrency(), this::latestRateSnapshot);
-                    ManagedTradeStatusResponse status = buildStatus(trade, rates.currentRate(), rates.previousRate());
+                    ManagedTradeStatusResponse status = buildStatus(
+                            trade,
+                            rates.currentRate(),
+                            rates.previousRate(),
+                            portfolioExposureFactor(trade, portfolio)
+                    );
                     persistMonitoringResult(trade, status);
                     return status;
                 })
@@ -331,7 +345,12 @@ public class ManagedTradeService {
         List<ManagedTrade> trades = managedTradeRepository.findAllByOrderByCreatedAtDesc();
         trades.forEach(trade -> {
             RateSnapshot rates = rateSnapshots.computeIfAbsent(trade.getCurrency(), this::latestRateSnapshot);
-            ManagedTradeStatusResponse status = buildStatus(trade, rates.currentRate(), rates.previousRate());
+            ManagedTradeStatusResponse status = buildStatus(
+                    trade,
+                    rates.currentRate(),
+                    rates.previousRate(),
+                    portfolioExposureFactor(trade, trades)
+            );
             persistMonitoringResult(trade, status);
         });
         return trades.size();
@@ -410,14 +429,18 @@ public class ManagedTradeService {
         return tradeAlertRepository.existsByTradeAndAlertTypeAndCreatedAtBetween(trade, alertType, start, end);
     }
 
-    private ManagedTradeStatusResponse buildStatus(ManagedTrade trade, double currentRate, double previousRate) {
+    private ManagedTradeStatusResponse buildStatus(
+            ManagedTrade trade,
+            double currentRate,
+            double previousRate,
+            double exposureFactor
+    ) {
         long expectedKrwAmount = Math.round(trade.getTradeAmount() * currentRate);
         long previousExpectedKrwAmount = Math.round(trade.getTradeAmount() * previousRate);
         long changeFromPrevious = expectedKrwAmount - previousExpectedKrwAmount;
-        long estimatedLoss = estimateLoss(trade, currentRate);
+        long estimatedLoss = adjustLossForPortfolio(estimateLoss(trade, currentRate), exposureFactor);
         Double targetGapPct = targetGapPct(trade, currentRate);
-        String status = determineStatus(trade, currentRate, estimatedLoss);
-        List<String> actions = buildActions(trade, status, estimatedLoss);
+        RiskDecisionService.RiskDecision decision = riskDecisionService.decide(trade, currentRate, estimatedLoss);
 
         return new ManagedTradeStatusResponse(
                 trade.getId(),
@@ -432,11 +455,11 @@ public class ManagedTradeService {
                 previousExpectedKrwAmount,
                 changeFromPrevious,
                 targetGapPct,
-                status,
-                statusLabel(status),
-                statusMessage(trade, status, estimatedLoss, targetGapPct),
+                decision.status(),
+                decision.statusLabel(),
+                decision.message(),
                 estimatedLoss,
-                actions
+                decision.actions()
         );
     }
 
@@ -467,26 +490,50 @@ public class ManagedTradeService {
         return round(gap);
     }
 
-    private String determineStatus(ManagedTrade trade, double currentRate, long estimatedLoss) {
-        if (trade.getLossLimitKrw() != null && estimatedLoss >= trade.getLossLimitKrw()) {
-            return "risk";
-        }
-
-        if (trade.getWarningRate() != null) {
-            boolean warning = "export".equals(trade.getTradeType())
-                    ? currentRate <= trade.getWarningRate()
-                    : currentRate >= trade.getWarningRate();
-            if (warning) {
-                return "caution";
+    private double portfolioExposureFactor(ManagedTrade trade, List<ManagedTrade> portfolio) {
+        long exportAmount = 0L;
+        long importAmount = 0L;
+        for (ManagedTrade portfolioTrade : portfolio) {
+            if (!sameUser(trade, portfolioTrade)) {
+                continue;
+            }
+            if (!trade.getCurrency().equals(portfolioTrade.getCurrency())) {
+                continue;
+            }
+            if ("export".equals(portfolioTrade.getTradeType())) {
+                exportAmount += portfolioTrade.getTradeAmount();
+            } else {
+                importAmount += portfolioTrade.getTradeAmount();
             }
         }
 
-        long daysLeft = ChronoUnit.DAYS.between(LocalDate.now(), trade.getSettlementDate());
-        if (daysLeft <= 14) {
-            return "caution";
+        if ("export".equals(trade.getTradeType())) {
+            return exposureFactor(Math.max(0L, exportAmount - importAmount), exportAmount);
         }
+        return exposureFactor(Math.max(0L, importAmount - exportAmount), importAmount);
+    }
 
-        return "stable";
+    private double exposureFactor(long netAmount, long directionalAmount) {
+        if (directionalAmount <= 0) {
+            return 1.0;
+        }
+        return Math.max(0.0, Math.min(1.0, netAmount / (double) directionalAmount));
+    }
+
+    private long adjustLossForPortfolio(long estimatedLoss, double exposureFactor) {
+        return Math.round(estimatedLoss * exposureFactor);
+    }
+
+    private boolean sameUser(ManagedTrade baseTrade, ManagedTrade portfolioTrade) {
+        if (baseTrade.getUser() == null || portfolioTrade.getUser() == null) {
+            return true;
+        }
+        Long baseUserId = baseTrade.getUser().getId();
+        Long portfolioUserId = portfolioTrade.getUser().getId();
+        if (baseUserId != null && portfolioUserId != null) {
+            return baseUserId.equals(portfolioUserId);
+        }
+        return baseTrade.getUser().getUsername().equals(portfolioTrade.getUser().getUsername());
     }
 
     private String statusLabel(String status) {

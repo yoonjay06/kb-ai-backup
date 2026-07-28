@@ -27,6 +27,10 @@ public record TradeRiskConsultRequest(
         @Schema(description = "결제 예정일", example = "2026-09-30")
         LocalDate settlementDate,
 
+        @Schema(description = "Loss limit in KRW", example = "3000000")
+        @Positive(message = "lossLimitKrw must be greater than 0.")
+        Long lossLimitKrw,
+
         @Schema(description = "계약서 보유 여부", example = "true")
         Boolean hasContract,
 
