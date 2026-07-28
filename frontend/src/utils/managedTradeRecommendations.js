@@ -16,8 +16,7 @@ function scenarioBaseKrw(existingScenarios, targetLossKrw, varExposureKrw) {
         Math.abs(Number(unhedged?.worst_case_krw ?? 0)),
         Math.abs(Number(unhedged?.best_case_krw ?? 0)),
         Math.abs(Number(targetLossKrw ?? 0)),
-        Math.abs(Number(varExposureKrw ?? 0)),
-        1
+        Math.abs(Number(varExposureKrw ?? 0))
     );
 }
 
@@ -33,11 +32,12 @@ function hedgeScenario(label, ratio, baseKrw, note) {
     }
 
     const exposureFactor = 1 - ratio / 100;
+    const scenarioAmount = Math.round(baseKrw * exposureFactor);
     return {
         label,
         hedge_ratio_pct: ratio,
-        worst_case_krw: -Math.round(baseKrw * exposureFactor),
-        best_case_krw: Math.round(baseKrw * exposureFactor),
+        worst_case_krw: scenarioAmount === 0 ? 0 : -scenarioAmount,
+        best_case_krw: scenarioAmount,
         note,
     };
 }

@@ -38,5 +38,3 @@ assert.equal(
     tradeFinanceProductPath({ id: 5, name: '\uC218\uC785\uC2E0\uC6A9\uC7A5(L/C) \uAC1C\uC124' }, 12),
     '/product/import-lc?tradeId=12'
 );
-
-console.log('trade finance product tests passed');

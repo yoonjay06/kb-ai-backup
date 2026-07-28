@@ -40,6 +40,15 @@ test('uses status-based hedge ratios for risky managed trades', () => {
     assert.equal(scenarios[1].worst_case_krw, -300000);
 });
 
+test('keeps zero hedge scenario amounts when there is no measurable exposure', () => {
+    const scenarios = getManagedTradeHedgeScenarios({ status: 'stable' }, [], 0, 0);
+
+    assert.equal(scenarios[0].worst_case_krw, 0);
+    assert.equal(scenarios[0].best_case_krw, 0);
+    assert.equal(scenarios[1].worst_case_krw, 0);
+    assert.equal(scenarios[1].best_case_krw, 0);
+});
+
 test('builds a managed trade supplement report instead of repeating the fallback report', () => {
     const report = getManagedTradeSupplementReport({
         managedStatus: { status: 'caution' },

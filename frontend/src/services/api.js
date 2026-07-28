@@ -365,7 +365,6 @@ function mapTradeRiskResponse(result) {
             readiness_score: product.readinessScore,
             next_step: product.nextStep,
         })),
-        // ⚠️ 여기가 빠져있던 부분 — 헤지 시나리오 비교 매핑 추가
         hedge_scenarios: (result.hedgeScenarios ?? []).map((s) => ({
             label: s.label,
             hedge_ratio_pct: s.hedgeRatioPct,
