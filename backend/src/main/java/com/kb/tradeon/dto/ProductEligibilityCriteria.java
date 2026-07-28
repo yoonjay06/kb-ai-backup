@@ -20,7 +20,19 @@ public record ProductEligibilityCriteria(
         Boolean sme,
 
         @Schema(description = "결제 예정일까지 남은 일수", example = "68")
-        Integer daysUntilSettlement
+        Integer daysUntilSettlement,
+
+        @Schema(description = "결제 방식 확정 여부", example = "true")
+        Boolean paymentMethodConfirmed,
+
+        @Schema(description = "반복 거래 여부", example = "true")
+        Boolean repeatTrade,
+
+        @Schema(description = "거래 상대방 신용 상태 양호 여부", example = "true")
+        Boolean buyerCreditStable,
+
+        @Schema(description = "담보 또는 보증 제공 가능 여부", example = "false")
+        Boolean collateralAvailable
 ) {
     public boolean isContractReady() {
         return Boolean.TRUE.equals(hasContract);
@@ -42,18 +54,48 @@ public record ProductEligibilityCriteria(
         return daysUntilSettlement == null ? 90 : daysUntilSettlement;
     }
 
+    public boolean isPaymentMethodConfirmed() {
+        return Boolean.TRUE.equals(paymentMethodConfirmed);
+    }
+
+    public boolean isRepeatTrade() {
+        return Boolean.TRUE.equals(repeatTrade);
+    }
+
+    public boolean isBuyerCreditStable() {
+        return Boolean.TRUE.equals(buyerCreditStable);
+    }
+
+    public boolean isCollateralAvailable() {
+        return Boolean.TRUE.equals(collateralAvailable);
+    }
+
     public static ProductEligibilityCriteria from(
             Boolean hasContract,
             Boolean hasLetterOfCredit,
             Boolean settlementDateConfirmed,
             Boolean sme,
-            LocalDate settlementDate
+            LocalDate settlementDate,
+            Boolean paymentMethodConfirmed,
+            Boolean repeatTrade,
+            Boolean buyerCreditStable,
+            Boolean collateralAvailable
     ) {
         Integer days = settlementDate == null ? null : Math.toIntExact(ChronoUnit.DAYS.between(LocalDate.now(), settlementDate));
-        return new ProductEligibilityCriteria(hasContract, hasLetterOfCredit, settlementDateConfirmed, sme, days);
+        return new ProductEligibilityCriteria(
+                hasContract,
+                hasLetterOfCredit,
+                settlementDateConfirmed,
+                sme,
+                days,
+                paymentMethodConfirmed,
+                repeatTrade,
+                buyerCreditStable,
+                collateralAvailable
+        );
     }
 
     public static ProductEligibilityCriteria defaultCriteria() {
-        return new ProductEligibilityCriteria(null, null, null, null, null);
+        return new ProductEligibilityCriteria(null, null, null, null, null, null, null, null, null);
     }
 }

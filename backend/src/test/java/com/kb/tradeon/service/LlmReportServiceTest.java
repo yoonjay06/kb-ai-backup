@@ -69,6 +69,11 @@ class LlmReportServiceTest {
         assertThat(response.report()).contains("4. 오늘 할 일\n1. 현재 환율과 목표환율 차이를 확인하세요.");
         assertThat(response.report()).doesNotContain("GEMINI_API_KEY", "LLM 보강 생략");
         assertThat(response.report()).doesNotContain("[일일 환율 모니터링");
+        assertThat(response.riskMetrics()).isNotNull();
+        assertThat(response.riskMetrics().varKrw()).isPositive();
+        assertThat(response.riskMetrics().cvarKrw()).isGreaterThanOrEqualTo(response.riskMetrics().varKrw());
+        assertThat(response.estimatedExposureKrw()).isEqualTo(response.riskMetrics().varKrw());
+        assertThat(response.riskResponsePlan()).isNotEmpty();
     }
 
     @Test
@@ -114,5 +119,6 @@ class LlmReportServiceTest {
         assertThat(response.recentRates()).hasSize(30);
         assertThat(response.recentRates()).allMatch(rate -> rate < 20.0);
         assertThat(response.report()).contains("JPY/KRW");
+        assertThat(response.riskMetrics().horizonDays()).isPositive();
     }
 }

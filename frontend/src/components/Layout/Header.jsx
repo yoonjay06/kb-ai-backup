@@ -46,6 +46,12 @@ export default function Header() {
                                     <DropdownName>
                                         {auth.role === 'ADMIN' ? '관리자' : auth.displayName}님
                                     </DropdownName>
+                                    <DropdownLink to="/alerts" onClick={() => setMenuOpen(false)}>
+                                        알림함
+                                    </DropdownLink>
+                                    <DropdownLink to="/profile/checklist" onClick={() => setMenuOpen(false)}>
+                                        서류 체크리스트
+                                    </DropdownLink>
                                     <DropdownButton type="button" onClick={handleLogout}>
                                         로그아웃
                                     </DropdownButton>
@@ -110,6 +116,7 @@ const NavLink = styled(Link)`
     box-sizing: border-box;
     font-size: clamp(12px, 3vw, 13px);
     font-weight: 500;
+    line-height: 1.2;
     text-decoration: none;
     white-space: nowrap;
     color: ${(props) => (props.$active ? 'var(--text-h)' : 'var(--text)')};
@@ -119,23 +126,33 @@ const NavLink = styled(Link)`
 
 const ProfileWrapper = styled.div`
     position: relative;
+    display: inline-flex;
+    align-items: center;
 `;
 
 const ProfileButton = styled.button`
+    appearance: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     height: 26px;
-    padding: 0 12px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--bg);
-    color: var(--text-h);
-    font-size: 12px;
+    box-sizing: border-box;
+    padding: 0 0 2px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: clamp(12px, 3vw, 13px);
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
     cursor: pointer;
 
     &:hover {
-        border-color: var(--accent);
+        color: var(--text-h);
+        border-bottom-color: var(--accent);
     }
 `;
 
@@ -157,6 +174,20 @@ const DropdownName = styled.p`
     font-weight: 600;
     color: var(--text-h);
     margin-bottom: 8px;
+`;
+
+const DropdownLink = styled(Link)`
+    display: block;
+    width: 100%;
+    text-align: left;
+    text-decoration: none;
+    color: var(--text);
+    font-size: 12px;
+    padding: 6px 0;
+
+    &:hover {
+        color: var(--accent);
+    }
 `;
 
 const DropdownButton = styled.button`

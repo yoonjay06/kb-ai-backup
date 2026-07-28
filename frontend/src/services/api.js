@@ -72,6 +72,10 @@ export async function fetchTradeRiskConsult(formData) {
         hasLetterOfCredit: Boolean(formData.hasLetterOfCredit ?? formData.has_letter_of_credit),
         settlementDateConfirmed: Boolean(formData.settlementDateConfirmed ?? formData.settlement_date_confirmed),
         sme: Boolean(formData.sme),
+        paymentMethodConfirmed: Boolean(formData.paymentMethodConfirmed ?? formData.payment_method_confirmed),
+        repeatTrade: Boolean(formData.repeatTrade ?? formData.repeat_trade),
+        buyerCreditStable: Boolean(formData.buyerCreditStable ?? formData.buyer_credit_stable),
+        collateralAvailable: Boolean(formData.collateralAvailable ?? formData.collateral_available),
     };
 
     const response = await fetch(`${API_BASE_URL}/api/trade-risk-consult`, {
@@ -99,6 +103,15 @@ export async function createManagedTrade(formData) {
         targetRate: toOptionalNumber(formData.targetRate ?? formData.target_rate),
         warningRate: toOptionalNumber(formData.warningRate ?? formData.warning_rate),
         lossLimitKrw: toOptionalNumber(formData.lossLimitKrw ?? formData.loss_limit_krw),
+        alertEnabled: formData.alertEnabled ?? formData.alert_enabled ?? true,
+        hasContract: Boolean(formData.hasContract ?? formData.has_contract),
+        hasLetterOfCredit: Boolean(formData.hasLetterOfCredit ?? formData.has_letter_of_credit),
+        settlementDateConfirmed: Boolean(formData.settlementDateConfirmed ?? formData.settlement_date_confirmed),
+        sme: Boolean(formData.sme),
+        paymentMethodConfirmed: Boolean(formData.paymentMethodConfirmed ?? formData.payment_method_confirmed),
+        repeatTrade: Boolean(formData.repeatTrade ?? formData.repeat_trade),
+        buyerCreditStable: Boolean(formData.buyerCreditStable ?? formData.buyer_credit_stable),
+        collateralAvailable: Boolean(formData.collateralAvailable ?? formData.collateral_available),
     };
 
     const response = await fetch(`${API_BASE_URL}/api/trades`, {
@@ -123,12 +136,62 @@ export async function fetchManagedTradeStatuses() {
     return response.json();
 }
 
+export async function fetchPortfolioRisk() {
+    const response = await fetch(`${API_BASE_URL}/api/trades/portfolio-risk`, { headers: authHeaders() });
+    if (!response.ok) {
+        throw await parseError(response, '포트폴리오 리스크 조회에 실패했습니다.');
+    }
+    return response.json();
+}
+
+export async function fetchManagedTrades() {
+    const response = await fetch(`${API_BASE_URL}/api/trades`, { headers: authHeaders() });
+    if (!response.ok) {
+        throw await parseError(response, '거래 목록 조회에 실패했습니다.');
+    }
+    return response.json();
+}
+
 export async function fetchManagedTradeStatus(tradeId) {
     const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}/status`, { headers: authHeaders() });
     if (!response.ok) {
         const errorBody = await response.json().catch(() => null);
         throw new Error(errorBody?.message ?? '거래 상태 조회에 실패했습니다.');
     }
+    return response.json();
+}
+
+export async function updateManagedTrade(tradeId, formData) {
+    const payload = {
+        tradeType: formData.tradeType ?? formData.trade_type,
+        country: formData.country,
+        currency: formData.currency,
+        tradeAmount: Number(formData.tradeAmount ?? formData.trade_amount),
+        settlementDate: formData.settlementDate ?? formData.settlement_date,
+        targetRate: toOptionalNumber(formData.targetRate ?? formData.target_rate),
+        warningRate: toOptionalNumber(formData.warningRate ?? formData.warning_rate),
+        lossLimitKrw: toOptionalNumber(formData.lossLimitKrw ?? formData.loss_limit_krw),
+        alertEnabled: formData.alertEnabled ?? formData.alert_enabled ?? true,
+        hasContract: Boolean(formData.hasContract ?? formData.has_contract),
+        hasLetterOfCredit: Boolean(formData.hasLetterOfCredit ?? formData.has_letter_of_credit),
+        settlementDateConfirmed: Boolean(formData.settlementDateConfirmed ?? formData.settlement_date_confirmed),
+        sme: Boolean(formData.sme),
+        paymentMethodConfirmed: Boolean(formData.paymentMethodConfirmed ?? formData.payment_method_confirmed),
+        repeatTrade: Boolean(formData.repeatTrade ?? formData.repeat_trade),
+        buyerCreditStable: Boolean(formData.buyerCreditStable ?? formData.buyer_credit_stable),
+        collateralAvailable: Boolean(formData.collateralAvailable ?? formData.collateral_available),
+    };
+
+    const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+        throw await parseError(response, '거래 수정에 실패했습니다.');
+    }
+
     return response.json();
 }
 
@@ -142,6 +205,114 @@ export async function deleteManagedTrade(tradeId) {
         const errorBody = await response.json().catch(() => null);
         throw new Error(errorBody?.message ?? '거래 삭제에 실패했습니다.');
     }
+}
+
+export async function fetchManagedTradeHistory(tradeId, days = 30) {
+    const params = new URLSearchParams({ days: String(days) });
+    const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}/history?${params}`, { headers: authHeaders() });
+    if (!response.ok) {
+        throw await parseError(response, '손익 변화 기록 조회에 실패했습니다.');
+    }
+    return response.json();
+}
+
+export async function fetchManagedTradeHistorySummary(tradeId) {
+    const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}/history/summary`, { headers: authHeaders() });
+    if (!response.ok) {
+        throw await parseError(response, '손익 요약 조회에 실패했습니다.');
+    }
+    return response.json();
+}
+
+export async function fetchTradeTodayActions(tradeId) {
+    const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}/today-actions`, { headers: authHeaders() });
+    if (!response.ok) {
+        throw await parseError(response, '오늘 할 일 조회에 실패했습니다.');
+    }
+    return response.json();
+}
+
+export async function updateTradeTodayAction(tradeId, actionId, checked) {
+    const response = await fetch(`${API_BASE_URL}/api/trades/${tradeId}/today-actions/${actionId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ checked }),
+    });
+    if (!response.ok) {
+        throw await parseError(response, '오늘 할 일 저장에 실패했습니다.');
+    }
+    return response.json();
+}
+
+export async function fetchTradeAlerts() {
+    const response = await fetch(`${API_BASE_URL}/api/trades/alerts`, { headers: authHeaders() });
+    if (!response.ok) {
+        throw await parseError(response, '알림 조회에 실패했습니다.');
+    }
+    return response.json();
+}
+
+export async function markTradeAlertRead(alertId) {
+    const response = await fetch(`${API_BASE_URL}/api/trades/alerts/${alertId}/read`, {
+        method: 'POST',
+        headers: authHeaders(),
+    });
+    if (!response.ok) {
+        throw await parseError(response, '알림 읽음 처리에 실패했습니다.');
+    }
+    return response.json();
+}
+
+export async function markTradeAlertUnread(alertId) {
+    const response = await fetch(`${API_BASE_URL}/api/trades/alerts/${alertId}/unread`, {
+        method: 'POST',
+        headers: authHeaders(),
+    });
+    if (!response.ok) {
+        throw await parseError(response, '알림 읽지 않음 처리에 실패했습니다.');
+    }
+    return response.json();
+}
+
+export async function deleteTradeAlert(alertId) {
+    const response = await fetch(`${API_BASE_URL}/api/trades/alerts/${alertId}`, {
+        method: 'DELETE',
+        headers: authHeaders(),
+    });
+    if (!response.ok) {
+        throw await parseError(response, '알림 삭제에 실패했습니다.');
+    }
+}
+
+export async function fetchProfileDocumentChecklist() {
+    const response = await fetch(`${API_BASE_URL}/api/profile/document-checklist`, { headers: authHeaders() });
+    if (!response.ok) {
+        throw await parseError(response, '프로필 서류 체크리스트 조회에 실패했습니다.');
+    }
+    return response.json();
+}
+
+export async function updateProfileDocumentChecklist(payload) {
+    const response = await fetch(`${API_BASE_URL}/api/profile/document-checklist`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+        throw await parseError(response, '프로필 서류 체크 상태 저장에 실패했습니다.');
+    }
+    return response.json();
+}
+
+export async function refreshManagedTradeStatuses() {
+    const response = await fetch(`${API_BASE_URL}/api/trades/refresh-statuses`, {
+        method: 'POST',
+        headers: authHeaders(),
+    });
+    if (!response.ok) {
+        throw await parseError(response, '거래 상태 갱신에 실패했습니다.');
+    }
+    return response.json();
 }
 
 function toOptionalNumber(value) {
@@ -176,8 +347,10 @@ function mapTradeRiskResponse(result) {
             amount_krw: result.estimatedExposureKrw ?? fallbackExposure,
             description: `현재 변동성 기준 약 ${(result.estimatedExposureKrw ?? fallbackExposure).toLocaleString()}원 수준의 환율 리스크 노출이 예상됩니다.`,
         },
+        risk_metrics: result.riskMetrics,
         recommended_hedge_ratio_pct: result.recommendedHedgeRatioPct,
         action_items: result.actionItems ?? [],
+        risk_response_plan: result.riskResponsePlan ?? [],
         recommended_strategy: result.recommendedStrategies,
         matched_products: result.recommendedProducts.map((product) => ({
             id: product.id,
@@ -189,8 +362,9 @@ function mapTradeRiskResponse(result) {
             eligibility_reasons: product.eligibilityReasons ?? [],
             missing_conditions: product.missingConditions ?? [],
             document_checklist: product.documentChecklist ?? [],
+            readiness_score: product.readinessScore,
+            next_step: product.nextStep,
         })),
-        // ⚠️ 여기가 빠져있던 부분 — 헤지 시나리오 비교 매핑 추가
         hedge_scenarios: (result.hedgeScenarios ?? []).map((s) => ({
             label: s.label,
             hedge_ratio_pct: s.hedgeRatioPct,

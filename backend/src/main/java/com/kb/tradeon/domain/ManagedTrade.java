@@ -53,6 +53,33 @@ public class ManagedTrade {
     @Column(name = "loss_limit_krw")
     private Long lossLimitKrw;
 
+    @Column(name = "alert_enabled", nullable = false, columnDefinition = "boolean default true")
+    private boolean alertEnabled = true;
+
+    @Column(name = "has_contract", nullable = false, columnDefinition = "boolean default true")
+    private boolean hasContract = true;
+
+    @Column(name = "has_letter_of_credit", nullable = false, columnDefinition = "boolean default false")
+    private boolean hasLetterOfCredit = false;
+
+    @Column(name = "settlement_date_confirmed", nullable = false, columnDefinition = "boolean default true")
+    private boolean settlementDateConfirmed = true;
+
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean sme = true;
+
+    @Column(name = "payment_method_confirmed", nullable = false, columnDefinition = "boolean default true")
+    private boolean paymentMethodConfirmed = true;
+
+    @Column(name = "repeat_trade", nullable = false, columnDefinition = "boolean default false")
+    private boolean repeatTrade = false;
+
+    @Column(name = "buyer_credit_stable", nullable = false, columnDefinition = "boolean default true")
+    private boolean buyerCreditStable = true;
+
+    @Column(name = "collateral_available", nullable = false, columnDefinition = "boolean default false")
+    private boolean collateralAvailable = false;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
@@ -76,6 +103,53 @@ public class ManagedTrade {
         this.targetRate = targetRate;
         this.warningRate = warningRate;
         this.lossLimitKrw = lossLimitKrw;
+        this.alertEnabled = true;
+        this.hasContract = true;
+        this.hasLetterOfCredit = false;
+        this.settlementDateConfirmed = true;
+        this.sme = true;
+        this.paymentMethodConfirmed = true;
+        this.repeatTrade = false;
+        this.buyerCreditStable = true;
+        this.collateralAvailable = false;
         this.createdAt = LocalDateTime.now();
+    }
+
+    public void update(
+            String tradeType,
+            String country,
+            String currency,
+            Long tradeAmount,
+            LocalDate settlementDate,
+            Double targetRate,
+            Double warningRate,
+            Long lossLimitKrw,
+            Boolean alertEnabled,
+            Boolean hasContract,
+            Boolean hasLetterOfCredit,
+            Boolean settlementDateConfirmed,
+            Boolean sme,
+            Boolean paymentMethodConfirmed,
+            Boolean repeatTrade,
+            Boolean buyerCreditStable,
+            Boolean collateralAvailable
+    ) {
+        this.tradeType = tradeType;
+        this.country = country;
+        this.currency = currency;
+        this.tradeAmount = tradeAmount;
+        this.settlementDate = settlementDate;
+        this.targetRate = targetRate;
+        this.warningRate = warningRate;
+        this.lossLimitKrw = lossLimitKrw;
+        this.alertEnabled = alertEnabled == null || alertEnabled;
+        this.hasContract = hasContract == null || hasContract;
+        this.hasLetterOfCredit = hasLetterOfCredit != null && hasLetterOfCredit;
+        this.settlementDateConfirmed = settlementDateConfirmed == null || settlementDateConfirmed;
+        this.sme = sme == null || sme;
+        this.paymentMethodConfirmed = paymentMethodConfirmed == null || paymentMethodConfirmed;
+        this.repeatTrade = repeatTrade != null && repeatTrade;
+        this.buyerCreditStable = buyerCreditStable == null || buyerCreditStable;
+        this.collateralAvailable = collateralAvailable != null && collateralAvailable;
     }
 }

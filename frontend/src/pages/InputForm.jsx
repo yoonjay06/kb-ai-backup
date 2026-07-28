@@ -13,10 +13,15 @@ const INITIAL_FORM = {
     target_rate: '',
     warning_rate: '',
     loss_limit_krw: '',
+    alert_enabled: true,
     has_contract: true,
     has_letter_of_credit: false,
     settlement_date_confirmed: true,
     sme: true,
+    payment_method_confirmed: true,
+    repeat_trade: false,
+    buyer_credit_stable: true,
+    collateral_available: false,
 };
 
 const CURRENCY_META = {
@@ -24,16 +29,16 @@ const CURRENCY_META = {
         country: 'US',
         amountUnit: '달러',
         amountCode: 'USD',
-        amountPlaceholder: '예: 100000',
-        targetRatePlaceholder: '예: 1480',
-        warningRatePlaceholder: '예: 수출 1450 / 수입 1510',
+        amountPlaceholder: '예: 100,000',
+        targetRatePlaceholder: '예: 1,480',
+        warningRatePlaceholder: '예: 수출 1,450 / 수입 1,510',
         rateHelp: '1 USD당 원화 환율을 입력합니다.',
     },
     CNY: {
         country: 'CN',
         amountUnit: '위안',
         amountCode: 'CNY',
-        amountPlaceholder: '예: 500000',
+        amountPlaceholder: '예: 500,000',
         targetRatePlaceholder: '예: 205',
         warningRatePlaceholder: '예: 수출 198 / 수입 212',
         rateHelp: '1 CNY당 원화 환율을 입력합니다.',
@@ -42,7 +47,7 @@ const CURRENCY_META = {
         country: 'JP',
         amountUnit: '엔',
         amountCode: 'JPY',
-        amountPlaceholder: '예: 8000000',
+        amountPlaceholder: '예: 8,000,000',
         targetRatePlaceholder: '예: 9.8',
         warningRatePlaceholder: '예: 수출 9.5 / 수입 10.1',
         rateHelp: '1 JPY당 원화 환율을 입력합니다.',
@@ -50,6 +55,8 @@ const CURRENCY_META = {
 };
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const COMMA_NUMBER_FIELDS = new Set(['trade_amount', 'target_rate', 'warning_rate', 'loss_limit_krw']);
+const DECIMAL_NUMBER_FIELDS = new Set(['target_rate', 'warning_rate']);
 
 function getTodayDateString() {
     const today = new Date();
@@ -65,6 +72,25 @@ function formatDateInput(value) {
     if (digits.length <= 4) return digits;
     if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
     return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
+}
+
+function normalizeNumberInput(value, allowDecimal = false) {
+    const cleaned = String(value ?? '').replace(/,/g, '');
+    if (allowDecimal) {
+        const [integerPart, ...decimalParts] = cleaned.replace(/[^\d.]/g, '').split('.');
+        const decimalPart = decimalParts.join('').slice(0, 4);
+        return decimalParts.length > 0 ? `${integerPart}.${decimalPart}` : integerPart;
+    }
+    return cleaned.replace(/\D/g, '');
+}
+
+function formatNumberInput(value) {
+    const normalized = String(value ?? '');
+    if (normalized === '') return '';
+
+    const [integerPart, decimalPart] = normalized.split('.');
+    const formattedInteger = Number(integerPart || 0).toLocaleString();
+    return decimalPart !== undefined ? `${formattedInteger}.${decimalPart}` : formattedInteger;
 }
 
 function isValidDateString(value) {
@@ -121,6 +147,10 @@ export default function InputForm() {
     const handleChange = (e) => {
         const { name, value, type, checked } = e.target;
         let nextValue = type === 'checkbox' ? checked : value;
+
+        if (COMMA_NUMBER_FIELDS.has(name)) {
+            nextValue = normalizeNumberInput(value, DECIMAL_NUMBER_FIELDS.has(name));
+        }
 
         if (name === 'settlement_date') {
             nextValue = formatDateInput(value);
@@ -204,12 +234,13 @@ export default function InputForm() {
                     <Label>거래금액</Label>
                     <InputWithUnit>
                         <Input
-                            type="number"
+                            type="text"
                             name="trade_amount"
-                            value={formData.trade_amount}
+                            value={formatNumberInput(formData.trade_amount)}
                             onChange={handleChange}
                             onBlur={handleBlur}
                             placeholder={currencyMeta.amountPlaceholder}
+                            inputMode="numeric"
                             $hasError={!!errors.trade_amount}
                         />
                         <UnitBadge>{currencyMeta.amountCode} · {currencyMeta.amountUnit}</UnitBadge>
@@ -238,7 +269,7 @@ export default function InputForm() {
                 <Field>
                     <Label>목표환율</Label>
                     <InputWithUnit>
-                        <Input type="number" name="target_rate" value={formData.target_rate} onChange={handleChange} placeholder={currencyMeta.targetRatePlaceholder} />
+                        <Input type="text" name="target_rate" value={formatNumberInput(formData.target_rate)} onChange={handleChange} placeholder={currencyMeta.targetRatePlaceholder} inputMode="decimal" />
                         <UnitBadge>KRW / 1 {formData.currency}</UnitBadge>
                     </InputWithUnit>
                     <FieldHint>{currencyMeta.rateHelp}</FieldHint>
@@ -247,7 +278,7 @@ export default function InputForm() {
                 <Field>
                     <Label>주의환율</Label>
                     <InputWithUnit>
-                        <Input type="number" name="warning_rate" value={formData.warning_rate} onChange={handleChange} placeholder={currencyMeta.warningRatePlaceholder} />
+                        <Input type="text" name="warning_rate" value={formatNumberInput(formData.warning_rate)} onChange={handleChange} placeholder={currencyMeta.warningRatePlaceholder} inputMode="decimal" />
                         <UnitBadge>KRW / 1 {formData.currency}</UnitBadge>
                     </InputWithUnit>
                     <FieldHint>수출은 기준 이하, 수입은 기준 이상이면 주의 구간으로 봅니다.</FieldHint>
@@ -256,11 +287,19 @@ export default function InputForm() {
                 <Field>
                     <Label>손실한도</Label>
                     <InputWithUnit>
-                        <Input type="number" name="loss_limit_krw" value={formData.loss_limit_krw} onChange={handleChange} placeholder="예: 3000000" />
+                        <Input type="text" name="loss_limit_krw" value={formatNumberInput(formData.loss_limit_krw)} onChange={handleChange} placeholder="예: 3,000,000" inputMode="numeric" />
                         <UnitBadge>KRW · 원</UnitBadge>
                     </InputWithUnit>
                     <FieldHint>환율 변동으로 감내 가능한 최대 원화 손실액입니다.</FieldHint>
                 </Field>
+
+                <AlertBox>
+                    <CheckboxLabel>
+                        <input type="checkbox" name="alert_enabled" checked={formData.alert_enabled} onChange={handleChange} />
+                        인앱 알림 사용
+                    </CheckboxLabel>
+                    <FieldHint>주의환율 진입 또는 손실한도 초과 시 프로필 알림함에 알림을 저장합니다.</FieldHint>
+                </AlertBox>
 
                 <ChecklistBox>
                     <ChecklistTitle>상품 신청 조건</ChecklistTitle>
@@ -279,6 +318,22 @@ export default function InputForm() {
                     <CheckboxLabel>
                         <input type="checkbox" name="sme" checked={formData.sme} onChange={handleChange} />
                         중소기업
+                    </CheckboxLabel>
+                    <CheckboxLabel>
+                        <input type="checkbox" name="payment_method_confirmed" checked={formData.payment_method_confirmed} onChange={handleChange} />
+                        결제 방식 확정
+                    </CheckboxLabel>
+                    <CheckboxLabel>
+                        <input type="checkbox" name="repeat_trade" checked={formData.repeat_trade} onChange={handleChange} />
+                        반복 거래 이력 있음
+                    </CheckboxLabel>
+                    <CheckboxLabel>
+                        <input type="checkbox" name="buyer_credit_stable" checked={formData.buyer_credit_stable} onChange={handleChange} />
+                        거래 상대방 신용 양호
+                    </CheckboxLabel>
+                    <CheckboxLabel>
+                        <input type="checkbox" name="collateral_available" checked={formData.collateral_available} onChange={handleChange} />
+                        담보 또는 보증 가능
                     </CheckboxLabel>
                 </ChecklistBox>
 
@@ -388,6 +443,10 @@ const ChecklistBox = styled.div`
     padding: 1rem;
     margin-bottom: 1rem;
     background: var(--bg-surface);
+`;
+
+const AlertBox = styled(ChecklistBox)`
+    padding: 0.85rem 1rem;
 `;
 
 const ChecklistTitle = styled.p`

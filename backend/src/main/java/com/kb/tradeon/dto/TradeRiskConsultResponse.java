@@ -39,6 +39,9 @@ public record TradeRiskConsultResponse(
         @Schema(description = "예상 환리스크 노출액(KRW)", example = "3807000")
         long estimatedExposureKrw,
 
+        @Schema(description = "Historical VaR/CVaR 기반 리스크 정량 지표")
+        RiskMetricResponse riskMetrics,
+
         @Schema(description = "권장 헤지 비율(%)", example = "50")
         int recommendedHedgeRatioPct,
 
@@ -56,6 +59,9 @@ public record TradeRiskConsultResponse(
 
         @Schema(description = "헤지 비율별 손익 시나리오 비교")
         List<HedgeScenarioResponse> hedgeScenarios,
+
+        @Schema(description = "결제일까지의 리스크 대응 플랜")
+        List<RiskResponsePlanStepResponse> riskResponsePlan,
 
         @Schema(description = "LLM이 호출한 도구 목록")
         List<String> llmToolCalls,

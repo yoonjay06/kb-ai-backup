@@ -153,10 +153,24 @@ export const tradeFinanceProducts = [
 
 function normalizeProductKey(value) {
     return decodeURIComponent(value ?? '')
-        .replace(/\s+/g, '')
         .replace(/[\s()/.-]/g, '')
         .toLowerCase();
 }
+
+function hasMeaningfulValue(value) {
+    if (Array.isArray(value)) {
+        return value.length > 0;
+    }
+    return value !== undefined && value !== null && value !== '';
+}
+
+const CONTEXTUAL_RECOMMENDATION_FIELDS = new Set([
+    'application_likelihood',
+    'eligibility_reasons',
+    'missing_conditions',
+    'readiness_score',
+    'next_step',
+]);
 
 export function findTradeFinanceProduct(productIdOrName) {
     const decoded = decodeURIComponent(productIdOrName ?? '');
@@ -167,4 +181,43 @@ export function findTradeFinanceProduct(productIdOrName) {
         const productName = normalizeProductKey(product.name);
         return product.id === decoded || product.name === decoded || productId === normalized || productName === normalized;
     });
+}
+
+export function mergeTradeFinanceProduct(product) {
+    const catalogProduct = findTradeFinanceProduct(product?.id) ?? findTradeFinanceProduct(product?.name);
+    if (!catalogProduct) {
+        return product;
+    }
+
+    const originalId = product?.id;
+    const merged = Object.entries(product ?? {}).reduce((current, [key, value]) => {
+        if (!hasMeaningfulValue(value)) {
+            return current;
+        }
+        if (key === 'id') {
+            return current;
+        }
+        if (key === 'document_checklist') {
+            return current;
+        }
+        if (CONTEXTUAL_RECOMMENDATION_FIELDS.has(key)) {
+            return { ...current, [key]: value };
+        }
+        if (!hasMeaningfulValue(current[key])) {
+            return { ...current, [key]: value };
+        }
+        return current;
+    }, { ...catalogProduct });
+
+    if (originalId !== undefined && String(originalId) !== String(catalogProduct.id)) {
+        return { ...merged, recommendation_id: originalId };
+    }
+    return merged;
+}
+
+export function tradeFinanceProductPath(product, managedTradeId) {
+    const mergedProduct = mergeTradeFinanceProduct(product);
+    const routeKey = mergedProduct?.id ?? mergedProduct?.name ?? '';
+    const query = managedTradeId ? `?tradeId=${encodeURIComponent(managedTradeId)}` : '';
+    return `/product/${encodeURIComponent(routeKey)}${query}`;
 }

@@ -33,7 +33,13 @@ public record ProductRecommendationResponse(
         List<String> missingConditions,
 
         @Schema(description = "필요 서류 체크리스트")
-        List<String> documentChecklist
+        List<String> documentChecklist,
+
+        @Schema(description = "신청 준비 점수", example = "85")
+        int readinessScore,
+
+        @Schema(description = "다음 실행 제안", example = "필수 서류를 갖춘 뒤 은행 상담을 진행하세요.")
+        String nextStep
 ) {
     public static ProductRecommendationResponse from(TradeFinanceProduct product) {
         return from(product, ProductEligibilityCriteria.defaultCriteria());
@@ -50,7 +56,9 @@ public record ProductRecommendationResponse(
                 decision.label(),
                 decision.reasons(),
                 decision.missingConditions(),
-                documentChecklist(product)
+                documentChecklist(product),
+                decision.readinessScore(),
+                decision.nextStep()
         );
     }
 
@@ -104,15 +112,66 @@ public record ProductRecommendationResponse(
             }
         }
 
+        if (criteria.isPaymentMethodConfirmed()) {
+            reasons.add("결제 방식이 확정되어 상품 심사에 필요한 지급/수령 조건 확인이 가능합니다.");
+        } else if (Boolean.FALSE.equals(criteria.paymentMethodConfirmed())) {
+            missing.add("결제 방식 확정");
+        }
+
+        if (criteria.isRepeatTrade()) {
+            reasons.add("반복 거래 이력이 있어 거래 실적 기반 상담에 유리합니다.");
+        } else if (Boolean.FALSE.equals(criteria.repeatTrade())) {
+            missing.add("기존 거래 실적 또는 신규 거래 사유 확인");
+        }
+
+        if (criteria.isBuyerCreditStable()) {
+            reasons.add("거래 상대방 신용 상태가 양호해 보험/매입 심사에 유리합니다.");
+        } else if (Boolean.FALSE.equals(criteria.buyerCreditStable())) {
+            missing.add("거래 상대방 신용 확인");
+        }
+
+        if (criteria.isCollateralAvailable()) {
+            reasons.add("담보 또는 보증 제공이 가능해 대출성 상품 검토 여지가 높습니다.");
+        } else if (Boolean.FALSE.equals(criteria.collateralAvailable())) {
+            missing.add("담보 또는 보증 대체 조건 확인");
+        }
+
         List<String> distinctMissing = missing.stream().distinct().toList();
         if (distinctMissing.isEmpty()) {
             reasons.add("현재 입력 조건 기준으로 우선 상담 대상입니다.");
-            return new EligibilityDecision("신청 가능성 높음", reasons, List.of());
+            return new EligibilityDecision(
+                    "신청 가능성 높음",
+                    reasons,
+                    List.of(),
+                    90,
+                    "필수 조건이 대부분 충족되어 상담/신청 준비 단계로 볼 수 있습니다."
+            );
         }
         if (distinctMissing.size() <= 2) {
-            return new EligibilityDecision("조건 추가 필요", reasons, distinctMissing);
+            return new EligibilityDecision(
+                    "조건 추가 필요",
+                    reasons,
+                    distinctMissing,
+                    65,
+                    "보완 조건을 먼저 준비한 뒤 신청 가능성을 다시 확인하세요."
+            );
         }
-        return new EligibilityDecision("현재 정보 부족", reasons, distinctMissing);
+        if (distinctMissing.size() >= 4) {
+            return new EligibilityDecision(
+                    "현재 부적합",
+                    reasons,
+                    distinctMissing,
+                    30,
+                    "필수 거래 증빙과 결제 조건을 먼저 확정한 뒤 상품 신청 가능성을 다시 확인하세요."
+            );
+        }
+        return new EligibilityDecision(
+                "현재 정보 부족",
+                reasons,
+                distinctMissing,
+                35,
+                "거래 증빙과 결제 조건을 먼저 확정해야 합니다."
+        );
     }
 
     private static List<String> documentChecklist(TradeFinanceProduct product) {
@@ -132,6 +191,12 @@ public record ProductRecommendationResponse(
         return List.of("사업자등록증", "수출입계약서", "매출 또는 재무자료", "결제 예정일 자료");
     }
 
-    private record EligibilityDecision(String label, List<String> reasons, List<String> missingConditions) {
+    private record EligibilityDecision(
+            String label,
+            List<String> reasons,
+            List<String> missingConditions,
+            int readinessScore,
+            String nextStep
+    ) {
     }
 }
