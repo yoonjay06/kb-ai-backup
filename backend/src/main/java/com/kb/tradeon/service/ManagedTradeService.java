@@ -25,6 +25,7 @@ import jakarta.persistence.EntityNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -361,6 +362,7 @@ public class ManagedTradeService {
         return refreshAllTradeStatuses();
     }
 
+    @Transactional
     public void delete(String authorizationHeader, Long id) {
         AppUser user = authService.requireUser(authorizationHeader);
         ManagedTrade trade = findTradeForUser(id, user);
