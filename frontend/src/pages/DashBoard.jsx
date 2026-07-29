@@ -155,6 +155,9 @@ export default function Dashboard() {
         action_items,
         risk_metrics,
         risk_response_plan,
+        spike_probability_pct,
+        hedge_decision_reasoning,
+        agent_breakdown,
     } = data;
 
     const riskClassMap = { '저위험': 'low', '중위험': 'medium', '고위험': 'high', stable: 'low', caution: 'medium', risk: 'high' };
@@ -345,6 +348,23 @@ export default function Dashboard() {
                     <CardSub>
                         최근 환율 수익률 분포 기준으로 결제일까지의 95% 손실 가능 구간과 꼬리위험을 계산했습니다.
                     </CardSub>
+                </Card>
+            )}
+
+            {(spike_probability_pct !== undefined || hedge_decision_reasoning) && (
+                <Card>
+                    <CardLabel>AI 판단 보강</CardLabel>
+                    <RiskMetricGrid>
+                        <MetricBox>
+                            <span>5일 급등확률</span>
+                            <strong>{Number(spike_probability_pct ?? 0).toLocaleString()}%</strong>
+                        </MetricBox>
+                        <MetricBox>
+                            <span>에이전트 단계</span>
+                            <strong>{agent_breakdown?.length ?? 0}개</strong>
+                        </MetricBox>
+                    </RiskMetricGrid>
+                    {hedge_decision_reasoning && <CardSub>{hedge_decision_reasoning}</CardSub>}
                 </Card>
             )}
 

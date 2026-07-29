@@ -60,7 +60,33 @@ class ProductRecommendationResponseTest {
         ProductRecommendationResponse response = ProductRecommendationResponse.from(product, criteria);
 
         assertThat(response.applicationLikelihood()).isEqualTo("현재 부적합");
-        assertThat(response.readinessScore()).isEqualTo(30);
+        assertThat(response.readinessScore()).isEqualTo(10);
         assertThat(response.missingConditions()).contains("결제 방식 확정", "거래 상대방 신용 확인");
+    }
+
+    @Test
+    void scoresPartiallyReadyProductByWeightedConditions() {
+        TradeFinanceProduct product = new TradeFinanceProduct(
+                "FX Insurance",
+                "both",
+                "Eligibility note",
+                "Description"
+        );
+        ProductEligibilityCriteria criteria = ProductEligibilityCriteria.from(
+                true,
+                false,
+                true,
+                true,
+                LocalDate.now().plusMonths(2),
+                false,
+                false,
+                false,
+                false
+        );
+
+        ProductRecommendationResponse response = ProductRecommendationResponse.from(product, criteria);
+
+        assertThat(response.readinessScore()).isEqualTo(55);
+        assertThat(response.missingConditions()).isNotEmpty();
     }
 }

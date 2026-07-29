@@ -49,7 +49,8 @@ class ManagedTradeServiceTest {
             tradeDocumentChecklistRepository,
             tradeTodayActionRepository,
             ecosClient,
-            authService
+            authService,
+            new RiskDecisionService()
     );
 
     @BeforeEach
@@ -65,6 +66,7 @@ class ManagedTradeServiceTest {
         ManagedTrade trade = managedTrade("export", "US", "USD", 100000L, LocalDate.now().plusMonths(2), 1480.0, 1450.0, 3_000_000L);
         when(authService.requireUser(AUTH_HEADER)).thenReturn(user);
         when(managedTradeRepository.findByIdAndUser(1L, user)).thenReturn(Optional.of(trade));
+        when(managedTradeRepository.findByUserOrderByCreatedAtDesc(user)).thenReturn(List.of(trade));
         when(ecosClient.fetchRecentDailyRates("USD", 14)).thenReturn(List.of(1480.0, 1440.0));
         when(managedTradeHistoryRepository.findByTradeAndSnapshotDate(eq(trade), any())).thenReturn(Optional.empty());
         when(tradeAlertRepository.save(any(TradeAlert.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -78,10 +80,45 @@ class ManagedTradeServiceTest {
     }
 
     @Test
+    void returnsCautionBeforeLossLimitIsFullyExceeded() {
+        ManagedTrade trade = managedTrade("export", "US", "USD", 100000L, LocalDate.now().plusMonths(2), 1480.0, 1400.0, 3_000_000L);
+        when(authService.requireUser(AUTH_HEADER)).thenReturn(user);
+        when(managedTradeRepository.findByIdAndUser(4L, user)).thenReturn(Optional.of(trade));
+        when(managedTradeRepository.findByUserOrderByCreatedAtDesc(user)).thenReturn(List.of(trade));
+        when(ecosClient.fetchRecentDailyRates("USD", 14)).thenReturn(List.of(1480.0, 1459.0));
+        when(managedTradeHistoryRepository.findByTradeAndSnapshotDate(eq(trade), any())).thenReturn(Optional.empty());
+        when(tradeAlertRepository.save(any(TradeAlert.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ManagedTradeStatusResponse response = service.getStatus(AUTH_HEADER, 4L);
+
+        assertThat(response.status()).isEqualTo("caution");
+        assertThat(response.estimatedLossKrw()).isEqualTo(2_100_000L);
+        verify(tradeAlertRepository).save(any(TradeAlert.class));
+    }
+
+    @Test
+    void naturalHedgeReducesEstimatedLossForSameCurrencyOppositeTrades() {
+        ManagedTrade usdExport = managedTrade("export", "US", "USD", 100000L, LocalDate.now().plusMonths(2), 1480.0, 1450.0, 3_000_000L);
+        ManagedTrade usdImport = managedTrade("import", "US", "USD", 80000L, LocalDate.now().plusMonths(1), 1480.0, 1510.0, 3_000_000L);
+        when(authService.requireUser(AUTH_HEADER)).thenReturn(user);
+        when(managedTradeRepository.findByIdAndUser(5L, user)).thenReturn(Optional.of(usdExport));
+        when(managedTradeRepository.findByUserOrderByCreatedAtDesc(user)).thenReturn(List.of(usdExport, usdImport));
+        when(ecosClient.fetchRecentDailyRates("USD", 14)).thenReturn(List.of(1480.0, 1440.0));
+        when(managedTradeHistoryRepository.findByTradeAndSnapshotDate(eq(usdExport), any())).thenReturn(Optional.empty());
+        when(tradeAlertRepository.save(any(TradeAlert.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ManagedTradeStatusResponse response = service.getStatus(AUTH_HEADER, 5L);
+
+        assertThat(response.status()).isEqualTo("caution");
+        assertThat(response.estimatedLossKrw()).isEqualTo(800_000L);
+    }
+
+    @Test
     void returnsCautionStatusWhenSettlementDateIsClose() {
         ManagedTrade trade = managedTrade("import", "US", "USD", 100000L, LocalDate.now().plusDays(7), 1480.0, 1510.0, 3_000_000L);
         when(authService.requireUser(AUTH_HEADER)).thenReturn(user);
         when(managedTradeRepository.findByIdAndUser(2L, user)).thenReturn(Optional.of(trade));
+        when(managedTradeRepository.findByUserOrderByCreatedAtDesc(user)).thenReturn(List.of(trade));
         when(ecosClient.fetchRecentDailyRates("USD", 14)).thenReturn(List.of(1480.0, 1481.0));
         when(managedTradeHistoryRepository.findByTradeAndSnapshotDate(eq(trade), any())).thenReturn(Optional.empty());
         when(tradeAlertRepository.save(any(TradeAlert.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -98,6 +135,7 @@ class ManagedTradeServiceTest {
         ManagedTrade trade = managedTrade("import", "JP", "JPY", 8_000_000L, LocalDate.now().plusMonths(2), 9.8, 10.1, 3_000_000L);
         when(authService.requireUser(AUTH_HEADER)).thenReturn(user);
         when(managedTradeRepository.findByIdAndUser(3L, user)).thenReturn(Optional.of(trade));
+        when(managedTradeRepository.findByUserOrderByCreatedAtDesc(user)).thenReturn(List.of(trade));
         when(ecosClient.fetchRecentDailyRates("JPY", 14)).thenReturn(List.of(9.8, 9.9));
         when(managedTradeHistoryRepository.findByTradeAndSnapshotDate(eq(trade), any())).thenReturn(Optional.empty());
 

@@ -2,9 +2,11 @@ package com.kb.tradeon.service;
 
 import com.kb.tradeon.client.EcosClient;
 import com.kb.tradeon.client.LlmClient;
+import com.kb.tradeon.client.LlmClient.HedgeDecisionResult;
 import com.kb.tradeon.client.LlmClient.LlmGenerationResult;
 import com.kb.tradeon.domain.ConsultHistory;
 import com.kb.tradeon.domain.TradeFinanceProduct;
+import com.kb.tradeon.dto.AgentBreakdownResponse;
 import com.kb.tradeon.dto.HedgeScenarioResponse;
 import com.kb.tradeon.dto.ProductRecommendationResponse;
 import com.kb.tradeon.dto.ProductEligibilityCriteria;
@@ -31,6 +33,7 @@ public class LlmReportService {
     private final LlmPromptBuilder promptBuilder;
     private final LlmClient llmClient;
     private final ConsultHistoryRepository consultHistoryRepository;
+    private final VolatilitySpikePredictor spikePredictor;
 
     public LlmReportService(
             EcosClient ecosClient,
@@ -38,7 +41,8 @@ public class LlmReportService {
             StrategyMatcher strategyMatcher,
             LlmPromptBuilder promptBuilder,
             LlmClient llmClient,
-            ConsultHistoryRepository consultHistoryRepository
+            ConsultHistoryRepository consultHistoryRepository,
+            VolatilitySpikePredictor spikePredictor
     ) {
         this.ecosClient = ecosClient;
         this.volatilityService = volatilityService;
@@ -46,6 +50,7 @@ public class LlmReportService {
         this.promptBuilder = promptBuilder;
         this.llmClient = llmClient;
         this.consultHistoryRepository = consultHistoryRepository;
+        this.spikePredictor = spikePredictor;
     }
 
     public TradeRiskConsultResponse generateReport(String tradeType, long tradeAmount) {
@@ -64,7 +69,7 @@ public class LlmReportService {
                 request.buyerCreditStable(),
                 request.collateralAvailable()
         );
-        return generateReport(request.tradeType(), request.tradeAmount(), normalizeCurrency(request.currency()), criteria);
+        return generateReport(request.tradeType(), request.tradeAmount(), normalizeCurrency(request.currency()), criteria, request.lossLimitKrw());
     }
 
     public TradeRiskConsultResponse generateReport(String tradeType, long tradeAmount, ProductEligibilityCriteria criteria) {
@@ -72,6 +77,16 @@ public class LlmReportService {
     }
 
     public TradeRiskConsultResponse generateReport(String tradeType, long tradeAmount, String currency, ProductEligibilityCriteria criteria) {
+        return generateReport(tradeType, tradeAmount, currency, criteria, null);
+    }
+
+    private TradeRiskConsultResponse generateReport(
+            String tradeType,
+            long tradeAmount,
+            String currency,
+            ProductEligibilityCriteria criteria,
+            Long lossLimitKrw
+    ) {
         String normalizedCurrency = normalizeCurrency(currency);
         log.info("trade risk consult started. tradeType={}, currency={}, tradeAmount={}", tradeType, normalizedCurrency, tradeAmount);
 
@@ -105,7 +120,46 @@ public class LlmReportService {
                 varCvar.cvarKrw()
         );
         long estimatedExposureKrw = varCvar.varKrw();
-        int hedgeRatioPct = recommendedHedgeRatio(riskGrade, tradeAmount);
+        double spikeProbabilityPct = spikePredictor.predictSpikeProbabilityPct(rates, riskMetrics.dailyVarPct());
+        int fallbackHedgeRatioPct = recommendedHedgeRatio(riskGrade, tradeAmount, riskMetrics, lossLimitKrw);
+        List<ProductRecommendationResponse> productResponses = products.stream()
+                .map(product -> ProductRecommendationResponse.from(product, criteria))
+                .toList();
+        LlmGenerationResult riskAgentResult = llmClient.generateAgentText(
+                promptBuilder.buildRiskAnalysisPrompt(
+                        tradeType,
+                        tradeAmount,
+                        normalizedCurrency,
+                        latestRate,
+                        roundedVolatility,
+                        riskGrade,
+                        riskMetrics,
+                        spikeProbabilityPct,
+                        expectedRangeMin,
+                        expectedRangeMax
+                ),
+                fallbackRiskAgentSummary(riskGrade, riskMetrics, spikeProbabilityPct)
+        );
+        String productPrompt = promptBuilder.buildProductMatchPrompt(
+                tradeType,
+                tradeAmount,
+                normalizedCurrency,
+                riskGrade,
+                riskMetrics,
+                spikeProbabilityPct,
+                productResponses
+        );
+        HedgeDecisionResult hedgeDecision = llmClient.decideHedgeStrategy(
+                productPrompt,
+                fallbackHedgeRatioPct,
+                fallbackHedgeReasoning(riskGrade, riskMetrics, lossLimitKrw, fallbackHedgeRatioPct)
+        );
+        LlmGenerationResult productAgentResult = llmClient.generateAgentText(
+                productPrompt + "\nReturn only a concise product applicability summary in Korean.",
+                fallbackProductAgentSummary(productResponses, fallbackHedgeRatioPct)
+        );
+        int hedgeRatioPct = hedgeDecision.hedgeRatioPct();
+        String hedgeDecisionReasoning = hedgeDecision.reasoning();
         List<String> actionItems = buildActionItems(tradeType, riskGrade, hedgeRatioPct);
         List<RiskResponsePlanStepResponse> riskResponsePlan = buildRiskResponsePlan(
                 tradeType,
@@ -114,9 +168,6 @@ public class LlmReportService {
                 criteria.daysUntilSettlementOrDefault(),
                 riskMetrics
         );
-        List<ProductRecommendationResponse> productResponses = products.stream()
-                .map(product -> ProductRecommendationResponse.from(product, criteria))
-                .toList();
 
         String fallbackReport = buildFallbackReport(
                 tradeType,
@@ -149,7 +200,9 @@ public class LlmReportService {
                 actionItems,
                 strategies,
                 productResponses,
-                riskResponsePlan
+                riskResponsePlan,
+                spikeProbabilityPct,
+                hedgeDecisionReasoning
         );
         String prompt = promptBuilder.buildRecommendationPrompt(
                 tradeType,
@@ -162,7 +215,31 @@ public class LlmReportService {
                 products
         ) + "\n\n[검증 기준 사실]\n" + verificationFacts + "\n위 숫자와 추천 항목은 반드시 그대로 사용하세요.";
 
+        prompt = promptBuilder.buildSynthesisPrompt(
+                verificationFacts,
+                riskAgentResult.text(),
+                productAgentResult.text(),
+                hedgeRatioPct,
+                hedgeDecisionReasoning
+        );
+
         LlmGenerationResult llmResult = llmClient.generateReport(prompt, fallbackReport, verificationFacts);
+        boolean anyAgentFallback = riskAgentResult.fallback()
+                || productAgentResult.fallback()
+                || hedgeDecision.fallback()
+                || llmResult.fallback();
+        List<String> toolCalls = new ArrayList<>();
+        toolCalls.addAll(riskAgentResult.toolCalls());
+        if (!hedgeDecision.fallback()) {
+            toolCalls.add("decide_hedge_strategy");
+        }
+        toolCalls.addAll(productAgentResult.toolCalls());
+        toolCalls.addAll(llmResult.toolCalls());
+        List<AgentBreakdownResponse> agentBreakdown = List.of(
+                new AgentBreakdownResponse("RiskAnalysisAgent", riskAgentResult.fallback(), riskAgentResult.text()),
+                new AgentBreakdownResponse("ProductMatchAgent", productAgentResult.fallback(), productAgentResult.text()),
+                new AgentBreakdownResponse("SynthesisAgent", llmResult.fallback(), llmResult.text())
+        );
 
         ConsultHistory history = consultHistoryRepository.save(new ConsultHistory(
                 tradeType,
@@ -173,8 +250,8 @@ public class LlmReportService {
                 riskGrade.getLabel(),
                 String.join(", ", strategies),
                 String.join(", ", productResponses.stream().map(ProductRecommendationResponse::name).toList()),
-                llmResult.fallback(),
-                String.join(", ", llmResult.toolCalls()),
+                anyAgentFallback,
+                String.join(", ", toolCalls),
                 llmResult.text()
         ));
 
@@ -182,8 +259,8 @@ public class LlmReportService {
                 "trade risk consult completed. historyId={}, riskGrade={}, llmFallback={}, toolCalls={}",
                 history.getId(),
                 riskGrade.getLabel(),
-                llmResult.fallback(),
-                llmResult.toolCalls()
+                anyAgentFallback,
+                toolCalls
         );
 
         return new TradeRiskConsultResponse(
@@ -206,15 +283,37 @@ public class LlmReportService {
                 actionItems,
                 strategies,
                 productResponses,
-                llmResult.fallback(),
+                anyAgentFallback,
                 buildHedgeScenarios(tradeAmount, rangeOffset),
                 riskResponsePlan,
-                llmResult.toolCalls(),
+                spikeProbabilityPct,
+                hedgeDecisionReasoning,
+                agentBreakdown,
+                toolCalls,
                 llmResult.text()
         );
     }
 
-    private int recommendedHedgeRatio(VolatilityService.RiskGrade riskGrade, long tradeAmount) {
+    private int recommendedHedgeRatio(
+            VolatilityService.RiskGrade riskGrade,
+            long tradeAmount,
+            RiskMetricResponse riskMetrics,
+            Long lossLimitKrw
+    ) {
+        if (lossLimitKrw != null && lossLimitKrw > 0 && riskMetrics.varKrw() > 0) {
+            double limitUsagePct = riskMetrics.varKrw() * 100.0 / lossLimitKrw;
+            if (limitUsagePct >= 100.0) {
+                double requiredRatio = 100.0 - (lossLimitKrw * 100.0 / riskMetrics.varKrw());
+                return roundUpToStep(Math.min(90.0, requiredRatio), 5);
+            }
+            if (limitUsagePct >= 70.0) {
+                return 30;
+            }
+            if (limitUsagePct >= 40.0) {
+                return 20;
+            }
+            return 0;
+        }
         if (riskGrade == VolatilityService.RiskGrade.HIGH) {
             return 80;
         }
@@ -225,6 +324,45 @@ public class LlmReportService {
             return 40;
         }
         return 20;
+    }
+
+    private String fallbackRiskAgentSummary(
+            VolatilityService.RiskGrade riskGrade,
+            RiskMetricResponse riskMetrics,
+            double spikeProbabilityPct
+    ) {
+        return "Risk grade " + riskGrade.getLabel()
+                + ", 95% VaR " + String.format("%,d", riskMetrics.varKrw())
+                + " KRW, CVaR " + String.format("%,d", riskMetrics.cvarKrw())
+                + " KRW, spike probability " + spikeProbabilityPct + "%.";
+    }
+
+    private String fallbackHedgeReasoning(
+            VolatilityService.RiskGrade riskGrade,
+            RiskMetricResponse riskMetrics,
+            Long lossLimitKrw,
+            int hedgeRatioPct
+    ) {
+        String limitText = lossLimitKrw == null
+                ? "no user loss limit"
+                : "loss limit " + String.format("%,d", lossLimitKrw) + " KRW";
+        return "Fallback hedge ratio " + hedgeRatioPct + "% was selected from risk grade "
+                + riskGrade.getLabel() + ", VaR " + String.format("%,d", riskMetrics.varKrw())
+                + " KRW, and " + limitText + ".";
+    }
+
+    private String fallbackProductAgentSummary(
+            List<ProductRecommendationResponse> productResponses,
+            int hedgeRatioPct
+    ) {
+        return "Candidate products: " + productResponses.stream()
+                .map(product -> product.name() + "(" + product.applicationLikelihood() + ", score=" + product.readinessScore() + ")")
+                .toList()
+                + ". Fallback hedge ratio: " + hedgeRatioPct + "%.";
+    }
+
+    private int roundUpToStep(double value, int step) {
+        return (int) (Math.ceil(value / step) * step);
     }
 
     private List<String> buildActionItems(String tradeType, VolatilityService.RiskGrade riskGrade, int hedgeRatioPct) {
@@ -314,7 +452,9 @@ public class LlmReportService {
             List<String> actionItems,
             List<String> strategies,
             List<ProductRecommendationResponse> productResponses,
-            List<RiskResponsePlanStepResponse> riskResponsePlan
+            List<RiskResponsePlanStepResponse> riskResponsePlan,
+            double spikeProbabilityPct,
+            String hedgeDecisionReasoning
     ) {
         return """
                 - 거래 유형: %s

@@ -57,12 +57,16 @@ function formatNumberInput(value) {
 
 function toDashboardState(trade) {
     return {
-        managedTradeId: trade.tradeId,
+        managedTradeId: getTradeId(trade),
         trade_type: trade.tradeType,
         country: trade.country,
         currency: trade.currency,
         trade_amount: trade.tradeAmount,
         settlement_date: trade.settlementDate,
+        target_rate: trade.targetRate,
+        warning_rate: trade.warningRate,
+        loss_limit_krw: trade.lossLimitKrw,
+        alert_enabled: trade.alertEnabled ?? true,
         has_contract: trade.hasContract ?? true,
         has_letter_of_credit: trade.hasLetterOfCredit ?? false,
         settlement_date_confirmed: trade.settlementDateConfirmed ?? true,
@@ -72,6 +76,10 @@ function toDashboardState(trade) {
         buyer_credit_stable: trade.buyerCreditStable ?? true,
         collateral_available: trade.collateralAvailable ?? false,
     };
+}
+
+function getTradeId(trade) {
+    return trade.tradeId ?? trade.id;
 }
 
 export default function TradeMonitor() {
@@ -129,13 +137,18 @@ export default function TradeMonitor() {
 
     const handleDelete = async (event, trade) => {
         event.stopPropagation();
+        const tradeId = getTradeId(trade);
+        if (!tradeId) {
+            window.alert('삭제할 거래 ID를 찾을 수 없습니다.');
+            return;
+        }
         if (!window.confirm('\uC774 \uAC70\uB798\uB97C \uC0AD\uC81C\uD560\uAE4C\uC694?')) {
             return;
         }
 
         try {
-            await deleteManagedTrade(trade.tradeId);
-            setTrades((current) => current.filter((item) => item.tradeId !== trade.tradeId));
+            await deleteManagedTrade(tradeId);
+            setTrades((current) => current.filter((item) => getTradeId(item) !== tradeId));
         } catch {
             window.alert('\uAC70\uB798 \uC0AD\uC81C\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.');
         }
@@ -143,7 +156,7 @@ export default function TradeMonitor() {
 
     const handleEditStart = (event, trade) => {
         event.stopPropagation();
-        setEditingId(trade.tradeId);
+        setEditingId(getTradeId(trade));
         setEditForm({
             trade_type: trade.tradeType,
             country: trade.country,
@@ -186,9 +199,10 @@ export default function TradeMonitor() {
             return;
         }
 
-        setSavingId(trade.tradeId);
+        const tradeId = getTradeId(trade);
+        setSavingId(tradeId);
         try {
-            await updateManagedTrade(trade.tradeId, editForm);
+            await updateManagedTrade(tradeId, editForm);
             setEditingId(null);
             setEditForm(null);
             loadTrades();
@@ -260,7 +274,7 @@ export default function TradeMonitor() {
 
             <TradeList>
                 {trades.map((trade) => (
-                    <TradeCard key={trade.tradeId} $status={trade.status} onClick={() => openAnalysis(trade)}>
+                    <TradeCard key={getTradeId(trade)} $status={trade.status} onClick={() => openAnalysis(trade)}>
                         <TradeSummary>
                             <TradeMain>
                                 <strong>{trade.country} {trade.tradeType === 'export' ? '수출' : '수입'} · {trade.currency} {Number(trade.tradeAmount).toLocaleString()}</strong>
@@ -277,7 +291,7 @@ export default function TradeMonitor() {
                             <Metric><span>예상 손실</span><strong>{formatKrw(trade.estimatedLossKrw)}</strong></Metric>
                             <Metric><span>목표환율 대비</span><strong>{formatTargetGap(trade.targetGapPct)}</strong></Metric>
                         </QuickGrid>
-                        {editingId === trade.tradeId && editForm && (
+                        {editingId === getTradeId(trade) && editForm && (
                             <EditPanel onClick={(event) => event.stopPropagation()}>
                                 <EditGrid>
                                     <EditField>
@@ -344,7 +358,7 @@ export default function TradeMonitor() {
                                 </ConditionPanel>
                                 <EditActions>
                                     <DeleteButton type="button" onClick={handleEditCancel}>취소</DeleteButton>
-                                    <EditButton type="button" onClick={(event) => handleEditSave(event, trade)} disabled={savingId === trade.tradeId}>
+                                    <EditButton type="button" onClick={(event) => handleEditSave(event, trade)} disabled={savingId === getTradeId(trade)}>
                                         {savingId === trade.tradeId ? '저장 중' : '저장'}
                                     </EditButton>
                                 </EditActions>

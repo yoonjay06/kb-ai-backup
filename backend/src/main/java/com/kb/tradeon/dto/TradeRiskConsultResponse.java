@@ -4,69 +4,78 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
 
-@Schema(description = "무역 환리스크 상담 응답")
+@Schema(description = "Trade risk consult response")
 public record TradeRiskConsultResponse(
-        @Schema(description = "상담 이력 ID", example = "1")
+        @Schema(description = "Consult history ID", example = "1")
         Long consultHistoryId,
 
-        @Schema(description = "거래 유형", example = "export")
+        @Schema(description = "Trade type", example = "export")
         String tradeType,
 
-        @Schema(description = "거래 금액", example = "100000")
+        @Schema(description = "Trade amount", example = "100000")
         long tradeAmount,
 
-        @Schema(description = "결제 통화", example = "USD")
+        @Schema(description = "Settlement currency", example = "USD")
         String currency,
 
-        @Schema(description = "최신 결제통화/KRW 환율", example = "1480.9")
+        @Schema(description = "Latest currency/KRW exchange rate", example = "1480.9")
         double latestRate,
 
-        @Schema(description = "연환산 변동성(%)", example = "8.9")
+        @Schema(description = "Annualized volatility (%)", example = "8.9")
         double annualizedVolatilityPct,
 
-        @Schema(description = "위험 등급", example = "중위험")
+        @Schema(description = "Risk grade", example = "medium")
         String riskGrade,
 
-        @Schema(description = "1개월 예상 하단 환율", example = "1442.83")
+        @Schema(description = "Expected range minimum", example = "1442.83")
         double expectedRangeMin,
 
-        @Schema(description = "1개월 예상 상단 환율", example = "1518.97")
+        @Schema(description = "Expected range maximum", example = "1518.97")
         double expectedRangeMax,
 
-        @Schema(description = "최근 환율 데이터")
+        @Schema(description = "Recent exchange rates")
         List<Double> recentRates,
 
-        @Schema(description = "예상 환리스크 노출액(KRW)", example = "3807000")
+        @Schema(description = "Estimated risk exposure in KRW", example = "3807000")
         long estimatedExposureKrw,
 
-        @Schema(description = "Historical VaR/CVaR 기반 리스크 정량 지표")
+        @Schema(description = "Historical VaR/CVaR metrics")
         RiskMetricResponse riskMetrics,
 
-        @Schema(description = "권장 헤지 비율(%)", example = "50")
+        @Schema(description = "Recommended hedge ratio (%)", example = "50")
         int recommendedHedgeRatioPct,
 
-        @Schema(description = "오늘 실행할 액션 목록")
+        @Schema(description = "Action items")
         List<String> actionItems,
 
-        @Schema(description = "기본 추천 헤지 전략")
+        @Schema(description = "Recommended strategies")
         List<String> recommendedStrategies,
 
-        @Schema(description = "추천 무역금융상품")
+        @Schema(description = "Recommended trade finance products")
         List<ProductRecommendationResponse> recommendedProducts,
 
-        @Schema(description = "LLM fallback 사용 여부", example = "false")
+        @Schema(description = "Whether LLM fallback was used", example = "false")
         boolean llmFallback,
 
-        @Schema(description = "헤지 비율별 손익 시나리오 비교")
+        @Schema(description = "Hedge scenarios")
         List<HedgeScenarioResponse> hedgeScenarios,
 
-        @Schema(description = "결제일까지의 리스크 대응 플랜")
+        @Schema(description = "Risk response plan")
         List<RiskResponsePlanStepResponse> riskResponsePlan,
 
-        @Schema(description = "LLM이 호출한 도구 목록")
+        @Schema(description = "Volatility spike probability in the next 5 days (%)", example = "18.4")
+        double spikeProbabilityPct,
+
+        @Schema(description = "Hedge ratio decision reasoning")
+        String hedgeDecisionReasoning,
+
+        @Schema(description = "Multi-agent step summaries")
+        List<AgentBreakdownResponse> agentBreakdown,
+
+        @Schema(description = "LLM tool calls")
         List<String> llmToolCalls,
 
-        @Schema(description = "최종 상담 리포트")
+        @Schema(description = "Final consult report")
         String report
 ) {
 }
