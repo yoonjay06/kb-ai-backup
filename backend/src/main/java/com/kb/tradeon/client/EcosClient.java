@@ -36,7 +36,10 @@ public class EcosClient {
             @Value("${ecos.jpy-item-code:0000002}") String jpyItemCode,
             @Value("${ecos.cny-item-code:0000053}") String cnyItemCode
     ) {
-        this.webClient = builder.baseUrl("https://ecos.bok.or.kr").build();
+        this.webClient = builder
+                .baseUrl("https://ecos.bok.or.kr")
+                .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(10 * 1024 * 1024)) // 10MB로 상향
+                .build();
         this.exchangeRateCacheRepository = exchangeRateCacheRepository;
         this.apiKey = apiKey;
         this.statCode = statCode;
@@ -69,9 +72,10 @@ public class EcosClient {
                 rateSpec.currency(), days, cachedRates.size(), startDate, endDate);
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyyMMdd");
 
+        int rowCount = Math.max(100, (int) (days * 1.6) + 20);
         String uri = String.format(
-                "/api/StatisticSearch/%s/json/kr/1/100/%s/D/%s/%s/%s",
-                apiKey, statCode, startDate.format(fmt), endDate.format(fmt), rateSpec.itemCode()
+        "/api/StatisticSearch/%s/json/kr/1/%d/%s/D/%s/%s/%s",
+                apiKey, rowCount, statCode, startDate.format(fmt), endDate.format(fmt), rateSpec.itemCode()
         );
 
         Map response;
