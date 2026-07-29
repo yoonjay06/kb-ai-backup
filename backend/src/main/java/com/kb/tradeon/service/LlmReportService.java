@@ -120,7 +120,7 @@ public class LlmReportService {
                 varCvar.cvarKrw()
         );
         long estimatedExposureKrw = varCvar.varKrw();
-        double spikeProbabilityPct = spikePredictor.predictSpikeProbabilityPct(rates, riskMetrics.dailyVarPct());
+        double spikeProbabilityPct = spikePredictor.predictSpikeProbabilityPct(rates);
         int fallbackHedgeRatioPct = recommendedHedgeRatio(riskGrade, tradeAmount, riskMetrics, lossLimitKrw);
         List<ProductRecommendationResponse> productResponses = products.stream()
                 .map(product -> ProductRecommendationResponse.from(product, criteria))
