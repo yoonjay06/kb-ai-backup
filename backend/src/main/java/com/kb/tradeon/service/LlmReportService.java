@@ -26,6 +26,8 @@ import java.util.List;
 public class LlmReportService {
 
     private static final Logger log = LoggerFactory.getLogger(LlmReportService.class);
+    private static final int HIGH_RISK_HEDGE_FLOOR_PCT = 50;
+    private static final int MEDIUM_RISK_HEDGE_FLOOR_PCT = 20;
 
     private final EcosClient ecosClient;
     private final VolatilityService volatilityService;
@@ -158,8 +160,9 @@ public class LlmReportService {
                 productPrompt + "\nReturn only a concise product applicability summary in Korean.",
                 fallbackProductAgentSummary(productResponses, fallbackHedgeRatioPct)
         );
-        int hedgeRatioPct = hedgeDecision.hedgeRatioPct();
-        String hedgeDecisionReasoning = hedgeDecision.reasoning();
+        HedgeGuardrailResult guardedHedge = applyHedgeRatioFloor(hedgeDecision, riskGrade);
+        int hedgeRatioPct = guardedHedge.hedgeRatioPct();
+        String hedgeDecisionReasoning = guardedHedge.reasoning();
         List<String> actionItems = buildActionItems(tradeType, riskGrade, hedgeRatioPct);
         List<RiskResponsePlanStepResponse> riskResponsePlan = buildRiskResponsePlan(
                 tradeType,
@@ -324,6 +327,48 @@ public class LlmReportService {
             return 40;
         }
         return 20;
+    }
+
+    /**
+     * AI가 제안한 헤지비율이 리스크등급별 안전 하한선보다 낮으면 하한선으로 상향 조정한다.
+     * fallback(AI 응답 실패)일 때는 이미 결정론적 로직(recommendedHedgeRatio)을 거쳤으므로 건드리지 않는다.
+     * 추가 LLM 재요청은 하지 않는다 — Gemini 무료티어 rate limit 여유가 없어서, 재요청 대신
+     * 결정론적으로 하한선까지 즉시 올려치는 방식을 택함.
+     */
+        HedgeGuardrailResult applyHedgeRatioFloor(
+            HedgeDecisionResult hedgeDecision,
+            VolatilityService.RiskGrade riskGrade
+    ) {
+        if (hedgeDecision.fallback()) {
+            return new HedgeGuardrailResult(hedgeDecision.hedgeRatioPct(), hedgeDecision.reasoning());
+        }
+
+        int floor = riskGradeHedgeFloor(riskGrade);
+        if (hedgeDecision.hedgeRatioPct() >= floor) {
+            return new HedgeGuardrailResult(hedgeDecision.hedgeRatioPct(), hedgeDecision.reasoning());
+        }
+
+        log.warn(
+                "AI hedge ratio below safety floor. riskGrade={}, aiRatioPct={}, floorPct={}",
+                riskGrade, hedgeDecision.hedgeRatioPct(), floor
+        );
+        String adjustedReasoning = hedgeDecision.reasoning()
+                + String.format(
+                        " [가드레일] AI 제안 헤지비율 %d%%가 %s 등급 안전 하한선 %d%% 미만이라 %d%%로 상향 조정되었습니다.",
+                        hedgeDecision.hedgeRatioPct(), riskGrade.getLabel(), floor, floor
+                );
+        return new HedgeGuardrailResult(floor, adjustedReasoning);
+    }
+
+    private int riskGradeHedgeFloor(VolatilityService.RiskGrade riskGrade) {
+        return switch (riskGrade) {
+            case HIGH -> HIGH_RISK_HEDGE_FLOOR_PCT;
+            case MEDIUM -> MEDIUM_RISK_HEDGE_FLOOR_PCT;
+            case LOW -> 0;
+        };
+    }
+
+    record HedgeGuardrailResult(int hedgeRatioPct, String reasoning) {
     }
 
     private String fallbackRiskAgentSummary(
