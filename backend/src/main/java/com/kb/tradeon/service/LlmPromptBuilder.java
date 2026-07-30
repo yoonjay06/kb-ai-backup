@@ -66,7 +66,8 @@ public class LlmPromptBuilder {
             com.kb.tradeon.dto.RiskMetricResponse riskMetrics,
             double spikeProbabilityPct,
             double expectedRangeMin,
-            double expectedRangeMax
+            double expectedRangeMax,
+            String trendNarrative
     ) {
         return """
                 You are RiskAnalysisAgent, an FX risk analyst.
@@ -85,6 +86,7 @@ public class LlmPromptBuilder {
                 - horizonVarPct: %.2f
                 - horizonCvarPct: %.2f
                 - spikeProbabilityPct: %.2f
+                - recentTrend: %s
                 """.formatted(
                 tradeType,
                 tradeAmount,
@@ -99,7 +101,8 @@ public class LlmPromptBuilder {
                 riskMetrics.cvarKrw(),
                 riskMetrics.horizonVarPct(),
                 riskMetrics.horizonCvarPct(),
-                spikeProbabilityPct
+                spikeProbabilityPct,
+                trendNarrative
         );
     }
 
@@ -110,7 +113,8 @@ public class LlmPromptBuilder {
             VolatilityService.RiskGrade riskGrade,
             com.kb.tradeon.dto.RiskMetricResponse riskMetrics,
             double spikeProbabilityPct,
-            List<com.kb.tradeon.dto.ProductRecommendationResponse> products
+            List<com.kb.tradeon.dto.ProductRecommendationResponse> products,
+            String trendNarrative
     ) {
         return """
                 You are ProductMatchAgent, a trade finance product reviewer.
@@ -125,6 +129,7 @@ public class LlmPromptBuilder {
                 - varKrw: %,d
                 - cvarKrw: %,d
                 - spikeProbabilityPct: %.2f
+                - recentTrend: %s
                 - candidateProducts: %s
                 """.formatted(
                 tradeType,
@@ -134,6 +139,55 @@ public class LlmPromptBuilder {
                 riskMetrics.varKrw(),
                 riskMetrics.cvarKrw(),
                 spikeProbabilityPct,
+                trendNarrative,
+                products.stream()
+                        .map(product -> product.name() + "(" + product.applicationLikelihood() + ", score=" + product.readinessScore() + ")")
+                        .toList()
+        );
+    }
+
+    /**
+     * ProductMatchAgent의 "텍스트 요약" 전용 프롬프트.
+     * buildProductMatchPrompt와 입력 데이터는 같지만, decide_hedge_strategy 함수 호출을
+     * 지시하지 않는다. 이 프롬프트는 tools 없이 호출되는 generateAgentText용이라,
+     * 함수호출 지시가 남아있으면 모델이 실제 함수 없이 함수호출 JSON을 흉내내어
+     * 응답에 부정확한 값(예: 실제 결정과 다른 헤지비율)이 섞여 나오는 문제가 있었음.
+     */
+    public String buildProductSummaryPrompt(
+            String tradeType,
+            long tradeAmount,
+            String currency,
+            VolatilityService.RiskGrade riskGrade,
+            com.kb.tradeon.dto.RiskMetricResponse riskMetrics,
+            double spikeProbabilityPct,
+            List<com.kb.tradeon.dto.ProductRecommendationResponse> products,
+            String trendNarrative
+    ) {
+        return """
+                You are ProductMatchAgent, a trade finance product reviewer.
+                Summarize product applicability for the candidate products below.
+                Do not call any function or output function-call JSON. Return plain text only:
+                a concise Korean summary in 3 lines, covering which products are closest to
+                eligible and what is missing.
+
+                Input:
+                - tradeType: %s
+                - tradeAmount: %,d %s
+                - riskGrade: %s
+                - varKrw: %,d
+                - cvarKrw: %,d
+                - spikeProbabilityPct: %.2f
+                - recentTrend: %s
+                - candidateProducts: %s
+                """.formatted(
+                tradeType,
+                tradeAmount,
+                currency,
+                riskGrade.getLabel(),
+                riskMetrics.varKrw(),
+                riskMetrics.cvarKrw(),
+                spikeProbabilityPct,
+                trendNarrative,
                 products.stream()
                         .map(product -> product.name() + "(" + product.applicationLikelihood() + ", score=" + product.readinessScore() + ")")
                         .toList()

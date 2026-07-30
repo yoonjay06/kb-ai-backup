@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Collections;
 
 @Service
 public class LlmReportService {
@@ -94,6 +95,7 @@ public class LlmReportService {
 
         List<Double> rates = ecosClient.fetchRecentDailyRates(normalizedCurrency, 60);
         double latestRate = rates.get(rates.size() - 1);
+        String trendNarrative = buildTrendNarrative(rates);
         double volatility = volatilityService.calculateAnnualizedVolatility(rates);
         VolatilityService.RiskGrade riskGrade = volatilityService.determineRiskGrade(volatility);
         List<String> strategies = strategyMatcher.matchHedgeStrategy(riskGrade, tradeAmount);
@@ -138,7 +140,8 @@ public class LlmReportService {
                         riskMetrics,
                         spikeProbabilityPct,
                         expectedRangeMin,
-                        expectedRangeMax
+                        expectedRangeMax,
+                        trendNarrative
                 ),
                 fallbackRiskAgentSummary(riskGrade, riskMetrics, spikeProbabilityPct)
         );
@@ -149,20 +152,34 @@ public class LlmReportService {
                 riskGrade,
                 riskMetrics,
                 spikeProbabilityPct,
-                productResponses
+                productResponses,
+                trendNarrative
         );
         HedgeDecisionResult hedgeDecision = llmClient.decideHedgeStrategy(
                 productPrompt,
                 fallbackHedgeRatioPct,
                 fallbackHedgeReasoning(riskGrade, riskMetrics, lossLimitKrw, fallbackHedgeRatioPct)
         );
-        LlmGenerationResult productAgentResult = llmClient.generateAgentText(
-                productPrompt + "\nReturn only a concise product applicability summary in Korean.",
-                fallbackProductAgentSummary(productResponses, fallbackHedgeRatioPct)
-        );
+        // 가드레일까지 적용한 "최종 확정값"을 먼저 계산해둔다.
+        // 아래 productAgentResult의 fallback 요약이 이 최종값과 다른 숫자를 보여주면
+        // (예: 결정된 헤지비율은 50%인데 요약엔 40%가 찍힘) 화면상 숫자가 어긋나 보이는
+        // 문제가 있었어서, 순서를 앞으로 옮기고 이 확정값을 그대로 재사용한다.
         HedgeGuardrailResult guardedHedge = applyHedgeRatioFloor(hedgeDecision, riskGrade);
         int hedgeRatioPct = guardedHedge.hedgeRatioPct();
         String hedgeDecisionReasoning = guardedHedge.reasoning();
+        LlmGenerationResult productAgentResult = llmClient.generateAgentText(
+                promptBuilder.buildProductSummaryPrompt(
+                        tradeType,
+                        tradeAmount,
+                        normalizedCurrency,
+                        riskGrade,
+                        riskMetrics,
+                        spikeProbabilityPct,
+                        productResponses,
+                        trendNarrative
+                ),
+                fallbackProductAgentSummary(productResponses, hedgeRatioPct)
+        );
         List<String> actionItems = buildActionItems(tradeType, riskGrade, hedgeRatioPct);
         List<RiskResponsePlanStepResponse> riskResponsePlan = buildRiskResponsePlan(
                 tradeType,
@@ -335,7 +352,7 @@ public class LlmReportService {
      * 추가 LLM 재요청은 하지 않는다 — Gemini 무료티어 rate limit 여유가 없어서, 재요청 대신
      * 결정론적으로 하한선까지 즉시 올려치는 방식을 택함.
      */
-        HedgeGuardrailResult applyHedgeRatioFloor(
+    HedgeGuardrailResult applyHedgeRatioFloor(
             HedgeDecisionResult hedgeDecision,
             VolatilityService.RiskGrade riskGrade
     ) {
@@ -371,6 +388,115 @@ public class LlmReportService {
     record HedgeGuardrailResult(int hedgeRatioPct, String reasoning) {
     }
 
+    /**
+     * 최근 환율 흐름을 자연어 서사로 요약한다. 에이전트 프롬프트에 "재료"로 주입해
+     * 스냅샷 숫자만으로는 알 수 없는 추세/모멘텀/변동성 국면 정보를 판단에 반영시키기 위함.
+     * 외부 의존성 없이 이미 갖고 있는 rates 리스트에서만 계산한다(신규 API 호출 없음).
+     *
+     * package-private: 유닛테스트(LlmReportServiceTrendNarrativeTest)에서 직접 호출하기 위함.
+     */
+    String buildTrendNarrative(List<Double> rates) {
+        if (rates == null || rates.size() < 6) {
+            return "환율 데이터가 충분하지 않아 추세를 판단할 수 없습니다.";
+        }
+
+        int n = rates.size();
+        int windowStart = Math.max(0, n - 30);
+        List<Double> window = rates.subList(windowStart, n);
+        double high = Collections.max(window);
+        double current = rates.get(n - 1);
+        double vsHighPct = (current - high) / high * 100.0;
+
+        List<String> parts = new ArrayList<>();
+        parts.add(String.format(
+                "%d일 고점 %.2f 대비 %s%.1f%% 위치",
+                window.size(), high, vsHighPct >= 0 ? "+" : "", vsHighPct
+        ));
+
+        int streak = 0;
+        String direction = null;
+        for (int i = n - 1; i > 0; i--) {
+            double diff = rates.get(i) - rates.get(i - 1);
+            String dayDirection = diff > 0 ? "up" : diff < 0 ? "down" : "flat";
+            if (direction == null) {
+                direction = dayDirection;
+            }
+            if (!dayDirection.equals(direction) || "flat".equals(dayDirection)) {
+                break;
+            }
+            streak++;
+        }
+        if (streak >= 2 && direction != null) {
+            parts.add(String.format(
+                    "최근 %d일 연속 %s",
+                    streak, "up".equals(direction) ? "상승" : "하락"
+            ));
+        }
+
+        int recentStart = Math.max(0, n - 5);
+        int priorStart = Math.max(0, n - 10);
+        double recentAvg = average(rates.subList(recentStart, n));
+        double priorAvg = priorStart < recentStart
+                ? average(rates.subList(priorStart, recentStart))
+                : recentAvg;
+        double momentumPct = priorAvg == 0 ? 0.0 : (recentAvg - priorAvg) / priorAvg * 100.0;
+        if (Math.abs(momentumPct) >= 0.1) {
+            parts.add(String.format(
+                    "직전 5일 평균이 이전 5일 대비 %.1f%% %s",
+                    Math.abs(momentumPct), momentumPct > 0 ? "상승" : "하락"
+            ));
+        }
+
+        parts.add("변동성은 최근 10일 기준 " + volatilityRegime(rates) + " 국면");
+
+        return String.join(". ", parts) + ".";
+    }
+
+    private String volatilityRegime(List<Double> rates) {
+        List<Double> dailyReturns = new ArrayList<>(rates.size() - 1);
+        for (int i = 1; i < rates.size(); i++) {
+            double previous = rates.get(i - 1);
+            if (previous != 0) {
+                dailyReturns.add((rates.get(i) - previous) / previous);
+            }
+        }
+        if (dailyReturns.size() < 2) {
+            return "보통";
+        }
+        int recentCount = Math.min(10, dailyReturns.size());
+        List<Double> recentReturns = dailyReturns.subList(dailyReturns.size() - recentCount, dailyReturns.size());
+        if (recentReturns.size() < 2) {
+            return "보통";
+        }
+
+        double recentStd = standardDeviation(recentReturns);
+        double fullStd = standardDeviation(dailyReturns);
+        if (fullStd == 0) {
+            return "보통";
+        }
+        double ratio = recentStd / fullStd;
+        if (ratio > 1.2) {
+            return "확대";
+        }
+        if (ratio < 0.8) {
+            return "축소";
+        }
+        return "보통";
+    }
+
+    private double average(List<Double> values) {
+        return values.stream().mapToDouble(Double::doubleValue).average().orElse(0.0);
+    }
+
+    private double standardDeviation(List<Double> values) {
+        double mean = average(values);
+        double variance = values.stream()
+                .mapToDouble(v -> Math.pow(v - mean, 2))
+                .average()
+                .orElse(0.0);
+        return Math.sqrt(variance);
+    }
+
     private String fallbackRiskAgentSummary(
             VolatilityService.RiskGrade riskGrade,
             RiskMetricResponse riskMetrics,
@@ -403,7 +529,7 @@ public class LlmReportService {
         return "Candidate products: " + productResponses.stream()
                 .map(product -> product.name() + "(" + product.applicationLikelihood() + ", score=" + product.readinessScore() + ")")
                 .toList()
-                + ". Fallback hedge ratio: " + hedgeRatioPct + "%.";
+                + ". Decided hedge ratio: " + hedgeRatioPct + "%.";
     }
 
     private int roundUpToStep(double value, int step) {
@@ -678,5 +804,5 @@ public class LlmReportService {
         ));
 
         return scenarios;
-    }   
+    }
 }
