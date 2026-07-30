@@ -124,6 +124,10 @@ public class LlmReportService {
                 varCvar.cvarKrw()
         );
         long estimatedExposureKrw = varCvar.varKrw();
+        // VaR가 거래 명목금액(원화환산) 대비 몇 %인지 - AI에게 통화환산+나눗셈을 시키면
+        // 계산 실수 위험이 있어서, 여기서 미리 계산해 숫자로 넘기고 AI는 해석만 하게 함
+        double notionalKrw = tradeAmount * latestRate;
+        double varToNotionalPct = notionalKrw == 0 ? 0.0 : (estimatedExposureKrw / notionalKrw) * 100.0;
         double spikeProbabilityPct = spikePredictor.predictSpikeProbabilityPct(rates);
         int fallbackHedgeRatioPct = recommendedHedgeRatio(riskGrade, tradeAmount, riskMetrics, lossLimitKrw);
         List<ProductRecommendationResponse> productResponses = products.stream()
@@ -141,7 +145,8 @@ public class LlmReportService {
                         spikeProbabilityPct,
                         expectedRangeMin,
                         expectedRangeMax,
-                        trendNarrative
+                        trendNarrative,
+                        varToNotionalPct
                 ),
                 fallbackRiskAgentSummary(riskGrade, riskMetrics, spikeProbabilityPct)
         );
@@ -224,18 +229,7 @@ public class LlmReportService {
                 spikeProbabilityPct,
                 hedgeDecisionReasoning
         );
-        String prompt = promptBuilder.buildRecommendationPrompt(
-                tradeType,
-                tradeAmount,
-                normalizedCurrency,
-                rates,
-                volatility,
-                riskGrade,
-                strategies,
-                products
-        ) + "\n\n[검증 기준 사실]\n" + verificationFacts + "\n위 숫자와 추천 항목은 반드시 그대로 사용하세요.";
-
-        prompt = promptBuilder.buildSynthesisPrompt(
+        String prompt = promptBuilder.buildSynthesisPrompt(
                 verificationFacts,
                 riskAgentResult.text(),
                 productAgentResult.text(),

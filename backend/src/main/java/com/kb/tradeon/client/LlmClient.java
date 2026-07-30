@@ -103,7 +103,7 @@ public class LlmClient {
             Map<String, Object> response = callGenerateContentWithTools(
                     List.of(content("user", List.of(Map.of("text", prompt)))),
                     List.of(hedgeDecisionToolDeclaration()),
-                    0.2
+                    0.1
             );
             Map<String, Object> modelContent = firstCandidateContent(response);
             @SuppressWarnings("unchecked")

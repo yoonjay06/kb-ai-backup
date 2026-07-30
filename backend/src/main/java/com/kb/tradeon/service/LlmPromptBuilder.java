@@ -1,60 +1,11 @@
 package com.kb.tradeon.service;
 
-import com.kb.tradeon.domain.TradeFinanceProduct;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
 @Component
 public class LlmPromptBuilder {
-
-    public String buildRecommendationPrompt(
-            String tradeType,
-            long tradeAmount,
-            String currency,
-            List<Double> rates,
-            double annualizedVolatilityPct,
-            VolatilityService.RiskGrade riskGrade,
-            List<String> hedgeStrategies,
-            List<TradeFinanceProduct> products
-    ) {
-        double latestRate = rates.get(rates.size() - 1);
-
-        return """
-                너는 KB 무역금융 상담 보조 AI다.
-                아래 결정론적 계산 결과는 반드시 사실로 유지하고, 임의로 수치를 바꾸지 마라.
-                위험 등급이 중위험 또는 고위험이면 simulate_hedge_scenarios 함수를 호출해 시나리오 정보를 보강해라.
-                저위험이면 함수 호출 없이 기본 계산 결과만 요약해도 된다.
-
-                [입력]
-                - 거래 유형: %s
-                - 거래 금액: %d %s
-                - 최신 %s/KRW 환율: %.2f
-                - 환율 데이터 수: %d
-                - 연환산 변동성: %.2f%%
-                - 위험 등급: %s
-                - 기본 헤지 전략: %s
-                - 기본 추천 상품: %s
-
-                [출력 형식]
-                1. 핵심 요약
-                2. 환율 리스크 판단
-                3. 추천 헤지 전략
-                4. 추천 무역금융상품
-                5. 유의사항
-                """.formatted(
-                tradeType,
-                tradeAmount,
-                currency,
-                currency,
-                latestRate,
-                rates.size(),
-                annualizedVolatilityPct,
-                riskGrade.getLabel(),
-                hedgeStrategies,
-                products.stream().map(TradeFinanceProduct::getName).toList()
-        );
-    }
 
     public String buildRiskAnalysisPrompt(
             String tradeType,
@@ -67,12 +18,23 @@ public class LlmPromptBuilder {
             double spikeProbabilityPct,
             double expectedRangeMin,
             double expectedRangeMax,
-            String trendNarrative
+            String trendNarrative,
+            double varToNotionalPct
     ) {
         return """
-                You are RiskAnalysisAgent, an FX risk analyst.
-                Use only the provided deterministic numbers. Do not invent or alter figures.
-                Return a concise JSON object with fields: summary, keyRisk, trendComment.
+                You are RiskAnalysisAgent, an FX risk analyst for a Korean trade finance advisory service.
+
+                Judgment criteria (apply these, do not just restate numbers):
+                - varToNotionalPct interpretation: under 5 = minor exposure(경미), 5~10 = moderate exposure requiring attention(유의), 10 or above = severe exposure(심각).
+                - If spikeProbabilityPct is 40 or higher, explicitly mention elevated near-term spike risk.
+                - If recentTrend seems to conflict with riskGrade (e.g. riskGrade is low but the trend shows a sharp recent move), state that tension explicitly instead of ignoring it.
+                - Explain what the numbers mean for this specific trade; do not just list them back.
+
+                Output rules:
+                - Return raw JSON only. Do not wrap it in markdown code fences (no ``` anywhere).
+                - JSON fields: summary, keyRisk, trendComment.
+                - All three field values must be written in Korean.
+                - Use only the provided deterministic numbers below. Do not invent or alter any figure.
 
                 Input:
                 - tradeType: %s
@@ -83,6 +45,7 @@ public class LlmPromptBuilder {
                 - expectedRange: %.2f ~ %.2f
                 - varKrw: %,d
                 - cvarKrw: %,d
+                - varToNotionalPct: %.2f
                 - horizonVarPct: %.2f
                 - horizonCvarPct: %.2f
                 - spikeProbabilityPct: %.2f
@@ -99,6 +62,7 @@ public class LlmPromptBuilder {
                 expectedRangeMax,
                 riskMetrics.varKrw(),
                 riskMetrics.cvarKrw(),
+                varToNotionalPct,
                 riskMetrics.horizonVarPct(),
                 riskMetrics.horizonCvarPct(),
                 spikeProbabilityPct,
@@ -117,10 +81,20 @@ public class LlmPromptBuilder {
             String trendNarrative
     ) {
         return """
-                You are ProductMatchAgent, a trade finance product reviewer.
-                Review candidate products and document readiness, then decide the hedge ratio by calling decide_hedge_strategy.
-                The function result must include hedge_ratio_pct, confidence, and reasoning.
-                If you also return text, summarize product applicability in 3 lines.
+                You are ProductMatchAgent, a trade finance product reviewer for a Korean bank's advisory service.
+                Decide the hedge ratio by calling decide_hedge_strategy.
+
+                Judgment criteria for hedge_ratio_pct:
+                - Start from this risk-grade reference range, then fine-tune within it based on the specifics below: HIGH riskGrade -> 50~80, MEDIUM -> 20~60, LOW -> 0~30.
+                - If spikeProbabilityPct is above 50, lean toward the upper part of the applicable range.
+                - Candidate product document readiness (readinessScore, applicationLikelihood) reflects whether the customer can apply for a specific product right now. This is a separate axis from hedge_ratio_pct — low document readiness must NOT be used as a reason to lower or raise hedge_ratio_pct.
+                - reasoning must be written in Korean and must explain the causal link between the numbers below and the chosen ratio, not just restate them.
+
+                Example of a good decision (for calibration only, do not copy verbatim):
+                Input: MEDIUM riskGrade, VaR at 78%% of loss limit, spikeProbabilityPct 52.
+                Good reasoning style: "VaR가 손실한도의 78%%를 점유한 상태에서 급등확률 52%%가 겹쳐 있어, 중위험 참고범위(20~60%%) 상단인 60%%로 노출을 절반 이하로 축소 권장"
+
+                The function result must include hedge_ratio_pct, confidence, and reasoning (reasoning in Korean).
 
                 Input:
                 - tradeType: %s
@@ -211,9 +185,11 @@ public class LlmPromptBuilder {
                 5. 유의사항
 
                 Rules:
-                - Use only the fixed facts below.
-                - Do not change numbers.
-                - Keep body text concise and practical.
+                - Use only the fixed facts below. Do not change any number.
+                - If [RiskAnalysisAgent] or [ProductMatchAgent] content below is in English, raw JSON, or otherwise not natural Korean prose, translate and rewrite it into natural Korean sentences. Never copy raw JSON or English text into the final report.
+                - If [RiskAnalysisAgent]/[ProductMatchAgent] content conflicts with [Fixed Facts], [Fixed Facts] always takes priority.
+                - Address the reader as "귀사" and use a polite recommending tone (권유조), not blunt commands.
+                - Length guide: 핵심 요약은 2문장 내외, 환율 리스크 판단은 3~4문장, 추천 헤지 전략은 비율과 근거 위주로 간결하게, 유의사항은 항목별 1줄로.
 
                 [Fixed Facts]
                 %s
