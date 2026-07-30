@@ -68,4 +68,6 @@ public class HealthController {
     ) {
         return llmReportService.generateReport(tradeType, tradeAmount);
     }
+
+    
 }
